@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2476f">
+<title>胎动记录</title>
+<style>
+:root {
+  --bg: #fbf3f6;
+  --bg2: #f6e6ed;
+  --card: #ffffff;
+  --text: #2c1d24;
+  --muted: #7a6670;
+  --faint: #ab929d;
+  --line: #f2dfe6;
+  --line-strong: #e9cdd8;
+  --accent: #d6477e;
+  --accent-deep: #b33265;
+  --accent-soft: #fde6ee;
+  --accent-soft2: #fff3f7;
+  --chip: #f9edf2;
+  --green: #1c8a66;
+  --green-soft: #e1f5ec;
+  --amber: #a9650e;
+  --amber-soft: #fdf0dc;
+  --bar-good: #1D9E75;
+  --bar-bad: #C98A2B;
+  --shadow: 0 8px 24px rgba(190, 72, 118, .09), 0 1px 2px rgba(190, 72, 118, .05);
+  --shadow-sm: 0 2px 8px rgba(190, 72, 118, .06);
+  --radius: 18px;
+  --grad-page:
+    radial-gradient(900px 420px at 100% -10%, #ffd9e7 0%, transparent 62%),
+    radial-gradient(760px 400px at -12% 16%, #ffe9f1 0%, transparent 58%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  --grad-hero: linear-gradient(135deg, #ffe1eb 0%, #fff4f8 55%, #ffeef4 100%);
+  --grad-bar: linear-gradient(180deg, #f9c9db 0%, #f3aec8 100%);
+  --grad-bar-on: linear-gradient(180deg, #ec7ba7 0%, #d6477e 100%);
+  --grad-btn: linear-gradient(135deg, #e25c8f 0%, #c93b72 100%);
+  --grad-stripe: linear-gradient(90deg, #f6a3c2 0%, #f9c9dc 50%, #f6a3c2 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191215;
+    --bg2: #211519;
+    --card: #241b20;
+    --text: #f3e9ee;
+    --muted: #c0abb4;
+    --faint: #8f7a83;
+    --line: #3a2a31;
+    --line-strong: #4d3741;
+    --accent: #f58cb1;
+    --accent-deep: #ffb3cd;
+    --accent-soft: #3a2029;
+    --accent-soft2: #2d1c23;
+    --chip: #2f2027;
+    --green: #6fd3b0;
+    --green-soft: #122a23;
+    --amber: #f0b35c;
+    --amber-soft: #2d2314;
+    --bar-good: #1D9E75;
+    --bar-bad: #BA7517;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .28);
+    --grad-page:
+      radial-gradient(900px 420px at 100% -10%, #3d1d2b 0%, transparent 62%),
+      radial-gradient(760px 400px at -12% 16%, #2f1722 0%, transparent 58%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    --grad-hero: linear-gradient(135deg, #3f1f2c 0%, #2c1c24 60%, #36202a 100%);
+    --grad-bar: linear-gradient(180deg, #6b3a4e 0%, #57303f 100%);
+    --grad-bar-on: linear-gradient(180deg, #f08cae 0%, #d65f8e 100%);
+    --grad-btn: linear-gradient(135deg, #e66b9b 0%, #c94678 100%);
+    --grad-stripe: linear-gradient(90deg, #6b3a4e 0%, #8a4f66 50%, #6b3a4e 100%);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 0 16px 56px;
+  min-height: 100vh;
+  background: var(--grad-page);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+
+header.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 28px 2px 16px;
+  flex-wrap: wrap;
+}
+header.top h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header.top h1::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  flex: none;
+}
+header.top .sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+header.top nav { display: flex; gap: 8px; white-space: nowrap; }
+header.top nav a {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  box-shadow: var(--shadow-sm);
+  transition: color .15s ease, border-color .15s ease, transform .15s ease;
+}
+header.top nav a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.datenav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 8px;
+  box-shadow: var(--shadow-sm);
+}
+.datenav input[type="date"] {
+  flex: 0 1 170px;
+  min-width: 128px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--accent-soft2);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+.datenav input[type="date"]:focus { border-color: var(--accent); }
+.dn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft2);
+  border: 1px solid transparent;
+  color: var(--accent-deep);
+  text-decoration: none;
+  font-size: 17px;
+  line-height: 1;
+  transition: background .15s ease, color .15s ease;
+}
+.dn-btn:hover { background: var(--accent); color: #fff; }
+.dn-btn.disabled { opacity: .35; pointer-events: none; }
+.dn-today, .dn-all {
+  font-size: 12px;
+  color: var(--accent-deep);
+  text-decoration: none;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 5px 12px;
+  margin-left: auto;
+  transition: background .15s ease, color .15s ease;
+}
+.dn-today:hover, .dn-all:hover { background: var(--accent); color: #fff; }
+.d-link { color: inherit; text-decoration: none; }
+.d-link:hover { color: var(--accent); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.card-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.card-title { font-size: 13px; color: var(--text); margin: 0; font-weight: 600; }
+.muted { font-size: 12px; color: var(--muted); }
+.hint { font-size: 11px; color: var(--faint); }
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.b-ok, .b-normal { background: var(--green-soft); color: var(--green); }
+.b-counting, .b-watching { background: var(--accent-soft); color: var(--accent-deep); }
+.b-fail { background: var(--amber-soft); color: var(--amber); }
+.b-waiting, .b-future, .b-none, .b-empty { background: var(--chip); color: var(--muted); }
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--grad-hero);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 15px 18px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.hero-main { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.hero-desc { font-size: 14px; font-weight: 500; }
+.hero-nums {
+  font-size: 12px;
+  color: var(--accent-deep);
+  white-space: nowrap;
+  background: var(--card);
+  padding: 4px 12px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.slots { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.slot {
+  flex: 1 1 190px;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 15px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.slot::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--grad-stripe);
+}
+.slot:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.slot-name { font-size: 14px; font-weight: 700; }
+.slot-range { font-size: 11px; font-weight: 400; color: var(--faint); margin-left: 2px; }
+.slot-num {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+.slot-num .unit { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.slot-sub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--accent-soft2);
+  color: var(--accent-deep);
+  white-space: nowrap;
+  border: 1px solid var(--line);
+}
+
+.chart { display: flex; align-items: flex-start; gap: 8px; }
+.bar-col {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  padding: 5px 0 6px;
+  border-radius: 12px;
+}
+.bar-col.today { background: var(--accent-soft2); }
+.bar-num {
+  font-size: 11px;
+  color: var(--faint);
+  height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.bar-col.today .bar-num { color: var(--accent-deep); font-weight: 700; }
+.bar-track {
+  height: 76px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bar {
+  width: 100%;
+  max-width: 30px;
+  border-radius: 7px 7px 4px 4px;
+  background: var(--line);
+  min-height: 4px;
+  transition: height .2s ease;
+}
+.bar.on { background: var(--grad-bar); }
+.bar-col.today .bar.on { background: var(--grad-bar-on); }
+.bar-label { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.bar-col.today .bar-label { color: var(--accent-deep); font-weight: 700; }
+.bar-date { font-size: 10px; color: var(--faint); }
+.cells { display: flex; gap: 3px; justify-content: center; margin-top: 5px; }
+.cell { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.cell.ok { background: var(--bar-good); }
+.cell.bad { background: transparent; border: 1px solid var(--bar-bad); }
+.cell.rest { background: var(--line); }
+
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 20px 4px 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.section-title::before {
+  content: "";
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.day { padding: 16px 17px 11px; }
+.day-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 11px; }
+.d-label { font-size: 16px; font-weight: 700; }
+.d-week { font-size: 12px; color: var(--muted); }
+.d-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent-deep);
+  background: var(--accent-soft2);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mini-slots { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.mini {
+  flex: 1 1 140px;
+  background: var(--accent-soft2);
+  border-radius: 12px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.mini-name { color: var(--muted); }
+.mini-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mini-status { margin-left: auto; font-size: 11px; white-space: nowrap; font-weight: 500; }
+.st-ok { color: var(--green); }
+.st-fail { color: var(--amber); }
+.st-counting { color: var(--accent-deep); }
+.st-waiting, .st-future, .st-none { color: var(--faint); }
+
+.day-details summary { cursor: pointer; font-size: 12px; color: var(--accent-deep); padding: 5px 0; font-weight: 500; }
+.day-details[open] summary { margin-bottom: 2px; }
+
+.grps { display: flex; flex-direction: column; }
+.grp, .grp-row { border-top: 1px dashed var(--line); }
+.grps > :first-child { border-top: 0; }
+.grp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  font-size: 13px;
+}
+details.grp > summary.grp-row { cursor: pointer; list-style: none; padding-right: 2px; }
+details.grp > summary.grp-row::-webkit-details-marker { display: none; }
+details.grp > summary.grp-row:hover .gt { color: var(--accent); }
+.gt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-deep);
+  min-width: 96px;
+}
+.gslot { font-size: 11px; color: var(--faint); background: var(--chip); padding: 1px 7px; border-radius: 999px; }
+.gidx { font-size: 12px; color: var(--muted); }
+.qual {
+  font-size: 11px;
+  color: var(--green);
+  font-weight: 600;
+  background: var(--green-soft);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.gnote { font-size: 12px; color: var(--muted); }
+.gcount { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.caret { display: inline-block; transition: transform .15s ease; }
+details.grp[open] .caret { transform: rotate(180deg); }
+.grp-raw { display: flex; flex-wrap: wrap; gap: 5px; padding: 1px 0 11px; }
+.rawit {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.notes { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
+.notes summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  display: inline-block;
+  box-shadow: var(--shadow-sm);
+}
+.notes ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.85; }
+.notes li { margin-bottom: 2px; }
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  padding: 44px 16px;
+  font-size: 14px;
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+.err { color: #d94869; font-size: 13px; }
+
+.login-wrap {
+  max-width: 360px;
+  margin: 12vh auto 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 30px 26px 26px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.login-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--grad-stripe);
+}
+.login-wrap h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+.login-wrap p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+.login-wrap input {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+  background: var(--accent-soft2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+}
+.login-wrap input:focus { border-color: var(--accent); }
+.login-wrap button {
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--grad-btn);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(201, 59, 114, .25);
+}
+.login-wrap button:active { opacity: .88; }
+.login-wrap .err { margin-top: 12px; }
+
+@media (max-width: 560px) {
+  body { padding: 0 12px 44px; }
+  .slot { flex: 1 1 100%; }
+  .card { padding: 14px 14px 12px; }
+  .day { padding: 14px 13px 10px; }
+  .gt { min-width: 84px; }
+  header.top { padding: 22px 2px 14px; }
+  header.top h1 { font-size: 20px; }
+  .bar-track { height: 64px; }
+  .slot-num { font-size: 27px; }
+  .dn-today, .dn-all { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+{% macro group_row(g) %}
+{% if g.n == 1 %}
+<div class="grp-row">
+  <span class="gt">{{ g.label }}</span>
+  <span class="gslot">{{ g.slot_name }}</span>
+  <span class="gidx">第 {{ g.index }} 次</span>
+  {% if g.is_qual %}<span class="qual">达标</span>{% endif %}
+  {% if g['items'][0]['note'] %}<span class="gnote">{{ g['items'][0]['note'] }}</span>{% endif %}
+  <span class="gcount">1 条</span>
+</div>
+{% else %}
+<details class="grp">
+  <summary class="grp-row">
+    <span class="gt">{{ g.label }}</span>
+    <span class="gslot">{{ g.slot_name }}</span>
+    <span class="gidx">第 {{ g.index }} 次</span>
+    {% if g.is_qual %}<span class="qual">达标</span>{% endif %}
+    <span class="gcount">{{ g.n }} 条 · {{ g.minutes }} 分钟 <span class="caret">▾</span></span>
+  </summary>
+  <div class="grp-raw">
+    {% for it in g['items'] %}<span class="rawit">{{ it.time }}{% if it.note %} {{ it.note }}{% endif %}</span>{% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% if not authed %}
+
+<div class="login-wrap">
+  <h2>胎动记录</h2>
+  <p>请输入访问令牌</p>
+  <form method="post" action="/records/login">
+    <input name="key" type="password" autocomplete="current-password" placeholder="API 令牌" autofocus>
+    <button type="submit">查看记录</button>
+  </form>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+</div>
+
+{% else %}
+
+<div class="wrap">
+  <header class="top">
+    <h1>胎动记录<span class="sub">{{ today_label }}</span></h1>
+    <nav>
+      <a href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
+      <a href="/records/logout">退出</a>
+    </nav>
+  </header>
+
+  <form class="datenav" method="get" action="/records">
+    <a class="dn-btn" href="/records?date={{ prev_date }}" title="前一天" aria-label="前一天">‹</a>
+    <input type="date" name="date" value="{{ sel_date_iso }}"
+           min="{{ min_date_iso }}" max="{{ max_date_iso }}"
+           onchange="this.form.submit()" aria-label="选择日期">
+    {% if next_date %}
+    <a class="dn-btn" href="/records?date={{ next_date }}" title="后一天" aria-label="后一天">›</a>
+    {% else %}
+    <span class="dn-btn disabled" title="已是今天">›</span>
+    {% endif %}
+    {% if not is_today_selected %}<a class="dn-today" href="/records">回到今天</a>{% endif %}
+  </form>
+
+  {% if error %}<div class="card err">{{ error }}</div>{% endif %}
+
+  {% if today %}
+  <div class="hero">
+    <div class="hero-main">
+      <span class="badge b-{{ today.status }}">{{ today.status_label }}</span>
+      <span class="hero-desc">{{ today.status_desc }}</span>
+    </div>
+    <span class="hero-nums">有效 {{ today.effective }} 次 · 原始 {{ today.raw }} 条 · {{ today.minutes }} 分钟</span>
+  </div>
+
+  <div class="slots">
+    {% for s in today.slot_list %}
+    <div class="slot">
+      <div class="slot-head">
+        <span class="slot-name">{{ s.name }} <span class="slot-range">{{ s.range }}</span></span>
+        <span class="badge b-{{ s.status }}">{{ s.status_label }}</span>
+      </div>
+      <div class="slot-num">{% if s.count %}{{ s.count }}<span class="unit"> 次</span>{% else %}—{% endif %}</div>
+      <div class="slot-sub">{{ s.sub }}</div>
+      {% if s.chips %}
+      <div class="chips">
+        {% for c in s.chips %}<span class="chip">{{ c.label }}{% if c.n > 1 %} · {{ c.n }} 条{% endif %}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if has_today_data %}
+  <div class="card">
+    <div class="card-row">
+      <p class="card-title">归并后的明细 · 点开看原始时间点</p>
+      <span class="muted">有效 {{ today.effective }} 次 / 原始 {{ today.raw }} 条</span>
+    </div>
+    <div class="grps">
+      {% for g in today.groups %}{{ group_row(g) }}{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  <div class="card">
+    <div class="card-row">
+      <p class="card-title">近 7 天 · 有效胎动次数</p>
+      <span class="hint">柱下三格：上午 / 下午 / 晚上 · 实心达标 · 空心未达标</span>
+    </div>
+    <div class="chart">
+      {% for c in chart %}
+      <div class="bar-col {{ 'today' if c.is_selected else '' }}">
+        <div class="bar-num">{{ c.count if c.count else '' }}</div>
+        <div class="bar-track">
+          <div class="bar {{ 'on' if c.count else '' }}"
+               style="height: {{ (c.count / peak * 100) | round(0, 'floor') | int }}%"></div>
+        </div>
+        <div class="bar-label">{{ c.weekday }}</div>
+        <div class="bar-date">{{ c.label }}</div>
+        <div class="cells">
+          {% for cell in c.cells %}<span class="cell {{ cell }}"></span>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if history %}
+  <div class="section-title">历史记录</div>
+  {% for day in history %}
+  <div class="card day">
+    <div class="day-head">
+      <a class="d-label d-link" href="/records?date={{ day.date_iso }}" title="查看这一天">{{ day.label }}</a>
+      <span class="d-week">{{ day.weekday }}</span>
+      <span class="badge b-{{ day.status }}">{{ day.status_label }}</span>
+      <span class="d-count">有效 {{ day.effective }} 次 / 原始 {{ day.raw }} 条 · {{ day.minutes }} 分钟</span>
+    </div>
+    <div class="mini-slots">
+      {% for s in day.slot_list %}
+      <div class="mini">
+        <span class="mini-name">{{ s.name }}</span>
+        <span class="mini-num">{% if s.count %}{{ s.count }} 次{% else %}—{% endif %}</span>
+        <span class="mini-status st-{{ s.status }}">{{ s.status_label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <details class="day-details" {% if loop.first %}open{% endif %}>
+      <summary>明细 · {{ day.effective }} 次 / {{ day.raw }} 条 <span class="caret">▾</span></summary>
+      <div class="grps">
+        {% for g in day.groups %}{{ group_row(g) }}{% endfor %}
+      </div>
+    </details>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <details class="notes">
+    <summary>口径说明</summary>
+    <ul>
+      <li>相邻两次胎动间隔 ≤5 分钟算同一串（同一次）；超过 5 分钟才算下一次。</li>
+      <li>时段：上午 05–12、下午 12–18、晚上 18–次日 05；凌晨 0–5 点的记录归入前一天晚上。</li>
+      <li>从每个时段第一次胎动开始数 1 小时；1 小时内累计满 3 次算达标，之后再有胎动仍计入次数。</li>
+      <li>一天三个时段中至少 1–2 个时段达标，属于正常胎动（段涛医生口径，仅供参考，不能替代产检）。</li>
+      <li>「动了多少分钟」按每一串从第一下到最后一下的时长累加，单独一下按 1 分钟计。</li>
+    </ul>
+  </details>
+</div>
+
+{% endif %}
+
+</body>
+</html>

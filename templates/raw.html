@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2476f">
+<title>胎动原始数据</title>
+<style>
+:root {
+  --bg: #fbf3f6;
+  --bg2: #f6e6ed;
+  --card: #ffffff;
+  --text: #2c1d24;
+  --muted: #7a6670;
+  --faint: #ab929d;
+  --line: #f2dfe6;
+  --line-strong: #e9cdd8;
+  --accent: #d6477e;
+  --accent-deep: #b33265;
+  --accent-soft: #fde6ee;
+  --accent-soft2: #fff3f7;
+  --chip: #f9edf2;
+  --shadow: 0 8px 24px rgba(190, 72, 118, .09), 0 1px 2px rgba(190, 72, 118, .05);
+  --shadow-sm: 0 2px 8px rgba(190, 72, 118, .06);
+  --radius: 18px;
+  --grad-page:
+    radial-gradient(900px 420px at 100% -10%, #ffd9e7 0%, transparent 62%),
+    radial-gradient(760px 400px at -12% 16%, #ffe9f1 0%, transparent 58%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  --grad-hero: linear-gradient(135deg, #ffe1eb 0%, #fff4f8 55%, #ffeef4 100%);
+  --grad-stripe: linear-gradient(90deg, #f6a3c2 0%, #f9c9dc 50%, #f6a3c2 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191215;
+    --bg2: #211519;
+    --card: #241b20;
+    --text: #f3e9ee;
+    --muted: #c0abb4;
+    --faint: #8f7a83;
+    --line: #3a2a31;
+    --line-strong: #4d3741;
+    --accent: #f58cb1;
+    --accent-deep: #ffb3cd;
+    --accent-soft: #3a2029;
+    --accent-soft2: #2d1c23;
+    --chip: #2f2027;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .28);
+    --grad-page:
+      radial-gradient(900px 420px at 100% -10%, #3d1d2b 0%, transparent 62%),
+      radial-gradient(760px 400px at -12% 16%, #2f1722 0%, transparent 58%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    --grad-hero: linear-gradient(135deg, #3f1f2c 0%, #2c1c24 60%, #36202a 100%);
+    --grad-stripe: linear-gradient(90deg, #6b3a4e 0%, #8a4f66 50%, #6b3a4e 100%);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 0 16px 56px;
+  min-height: 100vh;
+  background: var(--grad-page);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+
+header.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 28px 2px 16px;
+  flex-wrap: wrap;
+}
+header.top h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header.top h1::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  flex: none;
+}
+header.top .sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+header.top nav { display: flex; gap: 8px; white-space: nowrap; }
+header.top nav a {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  box-shadow: var(--shadow-sm);
+  transition: color .15s ease, border-color .15s ease, transform .15s ease;
+}
+header.top nav a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.datenav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 8px;
+  box-shadow: var(--shadow-sm);
+}
+.datenav input[type="date"] {
+  flex: 0 1 170px;
+  min-width: 128px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--accent-soft2);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  outline: none;
+}
+.datenav input[type="date"]:focus { border-color: var(--accent); }
+.dn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft2);
+  border: 1px solid transparent;
+  color: var(--accent-deep);
+  text-decoration: none;
+  font-size: 17px;
+  line-height: 1;
+  transition: background .15s ease, color .15s ease;
+}
+.dn-btn:hover { background: var(--accent); color: #fff; }
+.dn-btn.disabled { opacity: .35; pointer-events: none; }
+.dn-today, .dn-all {
+  font-size: 12px;
+  color: var(--accent-deep);
+  text-decoration: none;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 5px 12px;
+  margin-left: auto;
+  transition: background .15s ease, color .15s ease;
+  white-space: nowrap;
+}
+.dn-today:hover, .dn-all:hover { background: var(--accent); color: #fff; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 15px 16px 13px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.stat .lbl { font-size: 12px; color: var(--muted); display: block; }
+.stat .num {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.stat .unit { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+.stat .day-ref { font-size: 11px; color: var(--faint); display: block; margin-top: 2px; }
+.stat.hl {
+  background: var(--grad-hero);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+}
+.stat.hl::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--grad-stripe);
+}
+.stat.hl .num { color: var(--accent-deep); }
+.stat.hl .lbl { color: var(--accent-deep); font-weight: 500; }
+
+.note-line {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 2px 16px;
+  line-height: 1.75;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--accent-deep);
+  background: var(--accent-soft2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 8px 6px 14px;
+  margin: 0 0 12px;
+}
+
+.day { margin-bottom: 16px; }
+.day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px 8px;
+  flex-wrap: wrap;
+}
+.day-head .d-label { font-size: 15px; font-weight: 700; }
+.day-head .d-week { font-size: 12px; color: var(--muted); }
+.day-head .d-today {
+  font-size: 11px;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-weight: 500;
+}
+.day-head .d-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent-deep);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  box-shadow: var(--shadow-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+ul.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+ul.items li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-top: 1px dashed var(--line);
+  flex-wrap: wrap;
+  transition: background .12s ease;
+}
+ul.items li:first-child { border-top: 0; }
+ul.items li:hover { background: var(--accent-soft2); }
+.t {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-deep);
+  min-width: 112px;
+}
+.slot {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--chip);
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.note { flex: 1; font-size: 13px; color: var(--muted); }
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  padding: 44px 16px;
+  font-size: 14px;
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+.err { color: #d94869; font-size: 13px; margin-bottom: 12px; }
+
+@media (max-width: 480px) {
+  body { padding: 0 12px 44px; }
+  header.top { padding: 22px 2px 14px; }
+  header.top h1 { font-size: 20px; }
+  .stat { padding: 12px 13px 11px; }
+  .stat .num { font-size: 23px; }
+  ul.items li { padding: 10px 13px; gap: 8px; }
+  .t { font-size: 13px; min-width: 104px; }
+  .dn-today, .dn-all { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+{% if authed %}
+<div class="wrap">
+  <header class="top">
+    <h1>原始数据<span class="sub">{{ today_label }}</span></h1>
+    <nav>
+      <a href="/records?date={{ sel_date_iso }}">返回汇总</a>
+      <a href="/records/logout">退出</a>
+    </nav>
+  </header>
+
+  <form class="datenav" method="get" action="/records/raw">
+    <a class="dn-btn" href="/records/raw?date={{ prev_date }}" title="前一天" aria-label="前一天">‹</a>
+    <input type="date" name="date" value="{{ sel_date_iso }}"
+           min="{{ min_date_iso }}" max="{{ max_date_iso }}"
+           onchange="this.form.submit()" aria-label="选择日期">
+    {% if next_date %}
+    <a class="dn-btn" href="/records/raw?date={{ next_date }}" title="后一天" aria-label="后一天">›</a>
+    {% else %}
+    <span class="dn-btn disabled" title="已是今天">›</span>
+    {% endif %}
+    {% if not is_today_selected %}<a class="dn-today" href="/records/raw">回到今天</a>{% endif %}
+  </form>
+
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+  <div class="stats">
+    <div class="stat hl">
+      <span class="lbl">{{ sel_title }} · 动了多少下</span>
+      <span class="num">{{ today_raw }}<span class="unit">下</span></span>
+      <span class="day-ref">{{ today_label }}（05:00 起）</span>
+    </div>
+    <div class="stat hl">
+      <span class="lbl">{{ sel_title }} · 动了多少分钟</span>
+      <span class="num">{{ today_minutes }}<span class="unit">分钟</span></span>
+      <span class="day-ref">按连续动作累加</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">累计 · 动了多少下</span>
+      <span class="num">{{ total_raw }}<span class="unit">下</span></span>
+      <span class="day-ref">全部原始记录</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">累计 · 动了多少分钟</span>
+      <span class="num">{{ total_minutes }}<span class="unit">分钟</span></span>
+      <span class="day-ref">按连续动作累加</span>
+    </div>
+  </div>
+
+  <p class="note-line">
+    分钟数：相邻两次间隔 ≤5 分钟算同一串，每串从第一下到最后一下向上取整累加，单独一下按 1 分钟计（例如 17:44–17:56 记 12 分钟）。「今天」按计数日算：05:00 起，凌晨 0–5 点的记录归入前一天晚上。
+  </p>
+
+  {% if filtered %}
+  <div class="filter-bar">
+    <span>仅显示 {{ today_label }}</span>
+    <a class="dn-all" href="/records/raw">查看全部日期</a>
+  </div>
+  {% endif %}
+
+  {% if days %}
+    {% for d in days %}
+    <div class="day">
+      <div class="day-head">
+        <span class="d-label">{{ d.label }}</span>
+        <span class="d-week">{{ d.weekday }}</span>
+        {% if d.is_today %}<span class="d-today">今天</span>{% endif %}
+        <span class="d-count">{{ d.raw }} 下 · {{ d.minutes }} 分钟</span>
+      </div>
+      <ul class="items">
+        {% for it in d['items'] %}
+        <li>
+          <span class="t">{{ it.time }}</span>
+          <span class="slot">{{ it.slot }}</span>
+          {% if it.note %}<span class="note">{{ it.note }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  {% else %}
+  <div class="empty-state">{% if filtered %}这天没有记录{% else %}还没有记录，用手机快捷指令点一下吧{% endif %}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+</body>
+</html>

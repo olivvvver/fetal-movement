@@ -7,53 +7,52 @@
 <title>胎动记录</title>
 <style>
 :root {
-  --bg: #fbf3f6;
-  --bg2: #f6e6ed;
+  --bg: #f5f6f8;
+  --bg2: #eceef1;
   --card: #ffffff;
-  --text: #2c1d24;
-  --muted: #7a6670;
-  --faint: #ab929d;
-  --line: #f2dfe6;
-  --line-strong: #e9cdd8;
+  --text: #1f2126;
+  --muted: #6b717a;
+  --faint: #9ca2ac;
+  --line: #e7e9ed;
+  --line-strong: #d8dce2;
   --accent: #d6477e;
   --accent-deep: #b33265;
-  --accent-soft: #fde6ee;
-  --accent-soft2: #fff3f7;
-  --chip: #f9edf2;
+  --accent-soft: #fde8f0;
+  --accent-soft2: #fff5f9;
+  --chip: #f1f3f6;
   --green: #1c8a66;
   --green-soft: #e1f5ec;
   --amber: #a9650e;
   --amber-soft: #fdf0dc;
   --bar-good: #1D9E75;
   --bar-bad: #C98A2B;
-  --shadow: 0 8px 24px rgba(190, 72, 118, .09), 0 1px 2px rgba(190, 72, 118, .05);
-  --shadow-sm: 0 2px 8px rgba(190, 72, 118, .06);
+  --shadow: 0 8px 24px rgba(24, 28, 35, .07), 0 1px 2px rgba(24, 28, 35, .04);
+  --shadow-sm: 0 2px 8px rgba(24, 28, 35, .05);
   --radius: 18px;
   --grad-page:
-    radial-gradient(900px 420px at 100% -10%, #ffd9e7 0%, transparent 62%),
-    radial-gradient(760px 400px at -12% 16%, #ffe9f1 0%, transparent 58%),
+    radial-gradient(900px 420px at 100% -10%, #e9ecf0 0%, transparent 62%),
     linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
-  --grad-hero: linear-gradient(135deg, #ffe1eb 0%, #fff4f8 55%, #ffeef4 100%);
-  --grad-bar: linear-gradient(180deg, #f9c9db 0%, #f3aec8 100%);
-  --grad-bar-on: linear-gradient(180deg, #ec7ba7 0%, #d6477e 100%);
+  --grad-hero: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+  --grad-bar: linear-gradient(180deg, #c9ced6 0%, #aeb5bf 100%);
+  --grad-bar-on: linear-gradient(180deg, #ee8db2 0%, #d6477e 100%);
   --grad-btn: linear-gradient(135deg, #e25c8f 0%, #c93b72 100%);
-  --grad-stripe: linear-gradient(90deg, #f6a3c2 0%, #f9c9dc 50%, #f6a3c2 100%);
+  --grad-stripe: linear-gradient(90deg, #e25c8f 0%, #f6a9c6 100%);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #191215;
-    --bg2: #211519;
-    --card: #241b20;
-    --text: #f3e9ee;
-    --muted: #c0abb4;
-    --faint: #8f7a83;
-    --line: #3a2a31;
-    --line-strong: #4d3741;
-    --accent: #f58cb1;
+    --bg: #141619;
+    --bg2: #1a1d21;
+    --card: #202328;
+    --text: #e9ebef;
+    --muted: #9aa0aa;
+    --faint: #6f7580;
+    --line: #2e3238;
+    --line-strong: #3d424a;
+    --accent: #f08cb1;
     --accent-deep: #ffb3cd;
     --accent-soft: #3a2029;
     --accent-soft2: #2d1c23;
-    --chip: #2f2027;
+    --chip: #2a2d33;
     --green: #6fd3b0;
     --green-soft: #122a23;
     --amber: #f0b35c;
@@ -61,16 +60,15 @@
     --bar-good: #1D9E75;
     --bar-bad: #BA7517;
     --shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .28);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, .25);
     --grad-page:
-      radial-gradient(900px 420px at 100% -10%, #3d1d2b 0%, transparent 62%),
-      radial-gradient(760px 400px at -12% 16%, #2f1722 0%, transparent 58%),
+      radial-gradient(900px 420px at 100% -10%, #23272d 0%, transparent 62%),
       linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
-    --grad-hero: linear-gradient(135deg, #3f1f2c 0%, #2c1c24 60%, #36202a 100%);
-    --grad-bar: linear-gradient(180deg, #6b3a4e 0%, #57303f 100%);
-    --grad-bar-on: linear-gradient(180deg, #f08cae 0%, #d65f8e 100%);
+    --grad-hero: linear-gradient(135deg, #23262b 0%, #1e2126 100%);
+    --grad-bar: linear-gradient(180deg, #4a5059 0%, #3a3f47 100%);
+    --grad-bar-on: linear-gradient(180deg, #f08cb1 0%, #d65f8e 100%);
     --grad-btn: linear-gradient(135deg, #e66b9b 0%, #c94678 100%);
-    --grad-stripe: linear-gradient(90deg, #6b3a4e 0%, #8a4f66 50%, #6b3a4e 100%);
+    --grad-stripe: linear-gradient(90deg, #f08cb1 0%, #b84c78 100%);
   }
 }
 * { box-sizing: border-box; }
@@ -161,7 +159,7 @@ header.top nav a:hover {
   font-size: 13px;
   font-family: inherit;
   color: var(--text);
-  background: var(--accent-soft2);
+  background: var(--chip);
   border: 1px solid transparent;
   border-radius: 999px;
   outline: none;
@@ -175,15 +173,15 @@ header.top nav a:hover {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--accent-soft2);
+  background: var(--chip);
   border: 1px solid transparent;
-  color: var(--accent-deep);
+  color: var(--muted);
   text-decoration: none;
   font-size: 17px;
   line-height: 1;
   transition: background .15s ease, color .15s ease;
 }
-.dn-btn:hover { background: var(--accent); color: #fff; }
+.dn-btn:hover { background: var(--accent-soft); color: var(--accent-deep); }
 .dn-btn.disabled { opacity: .35; pointer-events: none; }
 .dn-today, .dn-all {
   font-size: 12px;
@@ -239,22 +237,23 @@ header.top nav a:hover {
   gap: 10px;
   flex-wrap: wrap;
   background: var(--grad-hero);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
   border-radius: var(--radius);
-  padding: 15px 18px;
+  padding: 14px 18px;
   margin-bottom: 12px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
 }
 .hero-main { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .hero-desc { font-size: 14px; font-weight: 500; }
 .hero-nums {
   font-size: 12px;
   color: var(--accent-deep);
+  font-weight: 500;
   white-space: nowrap;
-  background: var(--card);
+  background: var(--accent-soft);
   padding: 4px 12px;
   border-radius: 999px;
-  box-shadow: var(--shadow-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -278,7 +277,7 @@ header.top nav a:hover {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 4px;
+  height: 3px;
   background: var(--grad-stripe);
 }
 .slot:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
@@ -301,8 +300,8 @@ header.top nav a:hover {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 7px;
-  background: var(--accent-soft2);
-  color: var(--accent-deep);
+  background: var(--chip);
+  color: var(--muted);
   white-space: nowrap;
   border: 1px solid var(--line);
 }
@@ -315,7 +314,7 @@ header.top nav a:hover {
   padding: 5px 0 6px;
   border-radius: 12px;
 }
-.bar-col.today { background: var(--accent-soft2); }
+.bar-col.today { background: var(--chip); }
 .bar-num {
   font-size: 11px;
   color: var(--faint);
@@ -372,9 +371,9 @@ header.top nav a:hover {
 .d-count {
   margin-left: auto;
   font-size: 12px;
-  color: var(--accent-deep);
-  background: var(--accent-soft2);
-  padding: 2px 9px;
+  color: var(--muted);
+  background: var(--chip);
+  padding: 2px 10px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -382,7 +381,7 @@ header.top nav a:hover {
 .mini-slots { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .mini {
   flex: 1 1 140px;
-  background: var(--accent-soft2);
+  background: var(--chip);
   border-radius: 12px;
   padding: 8px 11px;
   display: flex;
@@ -423,7 +422,7 @@ details.grp > summary.grp-row:hover .gt { color: var(--accent); }
   color: var(--accent-deep);
   min-width: 96px;
 }
-.gslot { font-size: 11px; color: var(--faint); background: var(--chip); padding: 1px 7px; border-radius: 999px; }
+.gslot { font-size: 11px; color: var(--muted); background: var(--chip); padding: 1px 7px; border-radius: 999px; }
 .gidx { font-size: 12px; color: var(--muted); }
 .qual {
   font-size: 11px;
@@ -443,7 +442,7 @@ details.grp[open] .caret { transform: rotate(180deg); }
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;
-  background: var(--accent-soft2);
+  background: var(--chip);
   color: var(--muted);
   border: 1px solid var(--line);
 }
@@ -489,7 +488,7 @@ details.grp[open] .caret { transform: rotate(180deg); }
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 5px;
+  height: 4px;
   background: var(--grad-stripe);
 }
 .login-wrap h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
@@ -500,7 +499,7 @@ details.grp[open] .caret { transform: rotate(180deg); }
   font-size: 14px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--text);
-  background: var(--accent-soft2);
+  background: var(--chip);
   border: 1px solid var(--line);
   border-radius: 12px;
   outline: none;
@@ -517,7 +516,7 @@ details.grp[open] .caret { transform: rotate(180deg); }
   border: 0;
   border-radius: 12px;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(201, 59, 114, .25);
+  box-shadow: 0 6px 16px rgba(201, 59, 114, .22);
 }
 .login-wrap button:active { opacity: .88; }
 .login-wrap .err { margin-top: 12px; }

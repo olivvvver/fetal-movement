@@ -79,7 +79,11 @@ def unauthorized():
 def _auth():
     if request.path in OPEN_PATHS:
         return None
-    key = request.headers.get("X-Api-Key") or request.args.get("key")
+    key = (
+        request.headers.get("X-Api-Key")
+        or request.args.get("key")
+        or request.cookies.get("fk")
+    )
     if not API_KEY or key != API_KEY:
         return unauthorized()
     return None
@@ -335,15 +339,28 @@ def fetch_rows(conn=None):
 # API
 # ---------------------------------------------------------------------------
 
-def insert_record(moved_at_raw, note, recorder_raw=None):
+def insert_record(moved_at_raw, note, recorder_raw=None, minutes_ago_raw=None):
     recorder = parse_recorder(recorder_raw)
     if recorder is None:
         return jsonify(ok=False, error="who 仅支持 mom / dad"), 400
+
+    minutes_ago = None
+    if minutes_ago_raw is not None and str(minutes_ago_raw).strip() != "":
+        try:
+            minutes_ago = int(str(minutes_ago_raw).strip())
+        except ValueError:
+            return jsonify(ok=False, error="minutes_ago 必须是整数（分钟）"), 400
+        if minutes_ago < 0 or minutes_ago > 1440:
+            return jsonify(ok=False, error="minutes_ago 范围 0–1440"), 400
 
     try:
         dt = parse_at(moved_at_raw)
     except (ValueError, OverflowError) as e:
         return jsonify(ok=False, error=f"时间格式无法解析: {moved_at_raw} ({e})"), 400
+
+    # 相对补记：优先采用显式 at；否则按 minutes_ago 从当前时间倒推
+    if dt is None and minutes_ago is not None:
+        dt = now_cn().replace(microsecond=0) - datetime.timedelta(minutes=minutes_ago)
 
     if note is not None:
         note = str(note).strip() or None
@@ -461,8 +478,8 @@ def index():
         ok=True,
         service="fetal-movement-api",
         endpoints=[
-            "GET  /api/movement/add?note=xxx&at=2026-12-14 19:45:00&who=dad",
-            "POST /api/movement  {moved_at, note, who}",
+            "GET  /api/movement/add?note=xxx&at=2026-12-14 19:45:00&who=dad&minutes_ago=5",
+            "POST /api/movement  {moved_at, note, who, minutes_ago}",
             "GET  /api/movement/today",
             "GET  /api/movement/recent?n=10",
             "GET  /records      汇总页（段涛口径：5 分钟归并 / 三个时段 / 1 小时内满 3 次达标）",
@@ -477,11 +494,14 @@ def add_post():
     moved_at = data.get("moved_at") or data.get("at")
     note = data.get("note")
     who = data.get("who") or data.get("recorder")
+    minutes_ago = data.get("minutes_ago")
     if moved_at is None and request.form:
         moved_at = request.form.get("moved_at") or request.form.get("at")
         note = note if note is not None else request.form.get("note")
         who = who if who is not None else (request.form.get("who") or request.form.get("recorder"))
-    return insert_record(moved_at, note, who)
+        if minutes_ago is None:
+            minutes_ago = request.form.get("minutes_ago")
+    return insert_record(moved_at, note, who, minutes_ago)
 
 
 @app.get("/api/movement/add")
@@ -490,6 +510,7 @@ def add_get():
     return insert_record(
         request.args.get("at"), request.args.get("note"),
         request.args.get("who") or request.args.get("recorder"),
+        request.args.get("minutes_ago"),
     )
 
 

@@ -521,6 +521,179 @@ details.grp[open] .caret { transform: rotate(180deg); }
 .login-wrap button:active { opacity: .88; }
 .login-wrap .err { margin-top: 12px; }
 
+/* 记胎动按钮与弹窗 */
+.rec-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--grad-btn);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(201, 59, 114, .26);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.rec-btn:hover { opacity: .92; transform: translateY(-1px); }
+.rec-btn:active { opacity: .85; }
+body.modal-open { overflow: hidden; }
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 22, 26, .45);
+}
+.modal-mask[hidden] { display: none; }
+.modal {
+  width: 100%;
+  max-width: 360px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px 18px 16px;
+  box-shadow: var(--shadow);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-x:hover { color: var(--accent); background: var(--accent-soft); }
+.rec-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  background: var(--grad-btn);
+  color: #fff;
+  padding: 14px 16px;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(201, 59, 114, .25);
+}
+.rec-now:active { opacity: .9; }
+.rec-now-main { font-size: 17px; font-weight: 700; letter-spacing: .5px; }
+.rec-now-sub { font-size: 11px; opacity: .88; }
+.rec-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 10px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.rec-or::before, .rec-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.rec-ago-row { display: flex; gap: 8px; align-items: center; }
+.rec-ago-input {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--chip);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 4px 10px;
+}
+.rec-ago-input input {
+  width: 64px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  outline: none;
+}
+.rec-ago-input span { font-size: 12px; color: var(--muted); }
+.rec-ago-input:focus-within { border-color: var(--accent); }
+.rec-ago-btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.rec-ago-btn:hover { background: var(--accent); color: #fff; }
+.rec-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.rec-quick button {
+  flex: 1 1 auto;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--chip);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rec-quick button:hover { color: var(--accent-deep); background: var(--accent-soft); }
+.rec-err { margin: 10px 0 0; font-size: 12px; color: #d9534f; text-align: center; }
+.rec-err:empty { display: none; }
+.modal-result { text-align: center; padding: 2px 0; }
+.rec-check {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+}
+.rec-msg { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.rec-sub { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+.rec-done {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--grad-btn);
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.rec-done:active { opacity: .88; }
+.modal-mask.busy .rec-now,
+.modal-mask.busy .rec-ago-btn,
+.modal-mask.busy .rec-quick button { opacity: .5; pointer-events: none; }
+
 @media (max-width: 560px) {
   body { padding: 0 12px 44px; }
   .slot { flex: 1 1 100%; }
@@ -581,6 +754,7 @@ details.grp[open] .caret { transform: rotate(180deg); }
   <header class="top">
     <h1>胎动记录<span class="sub">{{ today_label }}</span></h1>
     <nav>
+      <button type="button" class="rec-btn" id="recOpen">记胎动</button>
       <a href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
       <a href="/records/logout">退出</a>
     </nav>
@@ -705,7 +879,143 @@ details.grp[open] .caret { transform: rotate(180deg); }
   </details>
 </div>
 
+<div class="modal-mask" id="recModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+    <div class="modal-head">
+      <span class="modal-title" id="recTitle">记一次胎动</span>
+      <button type="button" class="modal-x" id="recClose" aria-label="关闭">×</button>
+    </div>
+
+    <div id="recForm">
+      <button type="button" class="rec-now" id="recNow">
+        <span class="rec-now-main">此刻动了一下</span>
+        <span class="rec-now-sub">记为爸爸帮记 · 记录当前时间</span>
+      </button>
+
+      <div class="rec-or"><span>或补记几分钟前</span></div>
+
+      <div class="rec-ago-row">
+        <div class="rec-ago-input">
+          <input type="number" id="recMinutes" min="1" max="1440" value="5" inputmode="numeric" aria-label="几分钟前">
+          <span>分钟前</span>
+        </div>
+        <button type="button" class="rec-ago-btn" id="recAgoBtn">记录</button>
+      </div>
+
+      <div class="rec-quick">
+        <button type="button" data-min="1">1 分钟前</button>
+        <button type="button" data-min="3">3 分钟前</button>
+        <button type="button" data-min="5">5 分钟前</button>
+        <button type="button" data-min="10">10 分钟前</button>
+      </div>
+
+      <p class="rec-err" id="recErr"></p>
+    </div>
+
+    <div class="modal-result" id="recResult" hidden>
+      <div class="rec-check">✓</div>
+      <p class="rec-msg" id="recMsg"></p>
+      <p class="rec-sub" id="recSub"></p>
+      <button type="button" class="rec-done" id="recDone">好了，刷新查看</button>
+    </div>
+  </div>
+</div>
+
 {% endif %}
+
+<script>
+(function () {
+  var mask = document.getElementById('recModal');
+  if (!mask) return;
+  var openBtn = document.getElementById('recOpen');
+  var closeBtn = document.getElementById('recClose');
+  var form = document.getElementById('recForm');
+  var result = document.getElementById('recResult');
+  var msgEl = document.getElementById('recMsg');
+  var subEl = document.getElementById('recSub');
+  var errEl = document.getElementById('recErr');
+  var minutesEl = document.getElementById('recMinutes');
+  var doneBtn = document.getElementById('recDone');
+  var busy = false;
+  var changed = false;
+
+  function open(e) {
+    if (e) e.preventDefault();
+    mask.hidden = false;
+    form.hidden = false;
+    result.hidden = true;
+    errEl.textContent = '';
+    document.body.classList.add('modal-open');
+  }
+  function close() {
+    mask.hidden = true;
+    document.body.classList.remove('modal-open');
+    if (changed) location.reload();
+  }
+  function submit(minutes) {
+    if (busy) return;
+    busy = true;
+    mask.classList.add('busy');
+    errEl.textContent = '';
+    var url = '/api/movement/add?who=dad';
+    if (minutes !== null) url += '&minutes_ago=' + encodeURIComponent(minutes);
+    fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        return r.json().catch(function () {
+          return { ok: false, error: '服务返回异常（HTTP ' + r.status + '）' };
+        });
+      })
+      .then(function (d) {
+        busy = false;
+        mask.classList.remove('busy');
+        if (!d.ok) {
+          errEl.textContent = d.error || '记录失败，请重试';
+          return;
+        }
+        changed = true;
+        msgEl.textContent = d.message || '已记录';
+        subEl.textContent = '记录时间 ' + (d.moved_at || '').slice(5) + ' · ' + (d.recorder_label || '爸爸') + '帮记';
+        form.hidden = true;
+        result.hidden = false;
+      })
+      .catch(function () {
+        busy = false;
+        mask.classList.remove('busy');
+        errEl.textContent = '网络不通，未记录成功，请重试';
+      });
+  }
+
+  openBtn.addEventListener('click', open);
+  closeBtn.addEventListener('click', close);
+  doneBtn.addEventListener('click', close);
+  mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !mask.hidden) close();
+  });
+
+  document.getElementById('recNow').addEventListener('click', function () { submit(null); });
+  document.getElementById('recAgoBtn').addEventListener('click', function () {
+    var n = Number(minutesEl.value);
+    if (!(n >= 1 && n <= 1440) || Math.floor(n) !== n) {
+      errEl.textContent = '请输入 1–1440 的整数分钟';
+      minutesEl.focus();
+      return;
+    }
+    submit(n);
+  });
+  minutesEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('recAgoBtn').click(); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.rec-quick button'), function (b) {
+    b.addEventListener('click', function () { submit(Number(b.getAttribute('data-min'))); });
+  });
+
+  if (location.hash === '#record') {
+    open();
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+</script>
 
 </body>
 </html>

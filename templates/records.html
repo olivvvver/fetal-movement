@@ -74,7 +74,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding: 0 16px 56px;
+  padding: 0 16px 96px;
   min-height: 100vh;
   background: var(--grad-page);
   background-attachment: fixed;
@@ -521,22 +521,34 @@ details.grp[open] .caret { transform: rotate(180deg); }
 .login-wrap button:active { opacity: .88; }
 .login-wrap .err { margin-top: 12px; }
 
-/* 记胎动按钮与弹窗 */
-.rec-btn {
+/* 记胎动悬浮球与弹窗 */
+.rec-fab {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
   color: #fff;
   background: var(--grad-btn);
   border: 0;
-  border-radius: 999px;
-  padding: 6px 14px;
+  border-radius: 50%;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(201, 59, 114, .26);
-  transition: opacity .15s ease, transform .15s ease;
+  box-shadow: 0 10px 24px rgba(201, 59, 114, .35), 0 2px 6px rgba(24, 28, 35, .12);
+  transition: transform .15s ease, box-shadow .15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.rec-btn:hover { opacity: .92; transform: translateY(-1px); }
-.rec-btn:active { opacity: .85; }
+.rec-fab-plus { width: 18px; height: 18px; display: block; }
+.rec-fab-text { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .5px; }
+.rec-fab:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(201, 59, 114, .42), 0 2px 6px rgba(24, 28, 35, .12); }
+.rec-fab:active { transform: scale(.96); }
+.rec-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 body.modal-open { overflow: hidden; }
 .modal-mask {
   position: fixed;
@@ -695,7 +707,7 @@ body.modal-open { overflow: hidden; }
 .modal-mask.busy .rec-quick button { opacity: .5; pointer-events: none; }
 
 @media (max-width: 560px) {
-  body { padding: 0 12px 44px; }
+  body { padding: 0 12px 92px; }
   .slot { flex: 1 1 100%; }
   .card { padding: 14px 14px 12px; }
   .day { padding: 14px 13px 10px; }
@@ -754,7 +766,6 @@ body.modal-open { overflow: hidden; }
   <header class="top">
     <h1>胎动记录<span class="sub">{{ today_label }}</span></h1>
     <nav>
-      <button type="button" class="rec-btn" id="recOpen">记胎动</button>
       <a href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
       <a href="/records/logout">退出</a>
     </nav>
@@ -878,6 +889,11 @@ body.modal-open { overflow: hidden; }
     </ul>
   </details>
 </div>
+
+<button type="button" class="rec-fab" id="recOpen" aria-label="记胎动">
+  <svg class="rec-fab-plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+  <span class="rec-fab-text">记胎动</span>
+</button>
 
 <div class="modal-mask" id="recModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recTitle">

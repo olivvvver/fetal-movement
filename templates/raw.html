@@ -134,19 +134,6 @@ header.top nav a:hover {
   padding: 6px 8px;
   box-shadow: var(--shadow-sm);
 }
-.datenav input[type="date"] {
-  flex: 0 1 170px;
-  min-width: 128px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--text);
-  background: var(--chip);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  outline: none;
-}
-.datenav input[type="date"]:focus { border-color: var(--accent); }
 .dn-btn {
   display: inline-flex;
   align-items: center;
@@ -337,6 +324,7 @@ ul.items li:hover { background: var(--chip); }
   .t { font-size: 13px; min-width: 104px; }
   .dn-today, .dn-all { margin-left: 0; }
 }
+{% include "_widgets.css" %}
 </style>
 </head>
 <body>
@@ -344,25 +332,24 @@ ul.items li:hover { background: var(--chip); }
 {% if authed %}
 <div class="wrap">
   <header class="top">
-    <h1>原始数据<span class="sub">{{ today_label }}</span></h1>
+    <h1>原始数据<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}</button>{% endif %}</h1>
     <nav>
       <a href="/records?date={{ sel_date_iso }}">返回汇总</a>
+      <a href="#" id="dueSet">设置</a>
       <a href="/records/logout">退出</a>
     </nav>
   </header>
 
-  <form class="datenav" method="get" action="/records/raw">
+  <div class="datenav">
     <a class="dn-btn" href="/records/raw?date={{ prev_date }}" title="前一天" aria-label="前一天">‹</a>
-    <input type="date" name="date" value="{{ sel_date_iso }}"
-           min="{{ min_date_iso }}" max="{{ max_date_iso }}"
-           onchange="this.form.submit()" aria-label="选择日期">
+    <button type="button" class="dn-date" id="calOpen" aria-label="选择日期">{{ today_label }}<span class="dn-caret">▾</span></button>
     {% if next_date %}
     <a class="dn-btn" href="/records/raw?date={{ next_date }}" title="后一天" aria-label="后一天">›</a>
     {% else %}
     <span class="dn-btn disabled" title="已是今天">›</span>
     {% endif %}
     {% if not is_today_selected %}<a class="dn-today" href="/records/raw">回到今天</a>{% endif %}
-  </form>
+  </div>
 
   {% if error %}<div class="err">{{ error }}</div>{% endif %}
 
@@ -424,6 +411,9 @@ ul.items li:hover { background: var(--chip); }
   <div class="empty-state">{% if filtered %}这天没有记录{% else %}还没有记录，用手机快捷指令点一下吧{% endif %}</div>
   {% endif %}
 </div>
+
+{% include "_widgets.html" %}
+
 {% endif %}
 
 </body>

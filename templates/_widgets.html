@@ -1,0 +1,224 @@
+{# 孕周设置弹窗 + 月历浮层（依赖上下文：sel_date_iso、due_date_iso） #}
+<div class="w-mask" id="dueModal" hidden>
+  <div class="w-modal" role="dialog" aria-modal="true" aria-labelledby="dueTitle">
+    <div class="w-head">
+      <span class="w-title" id="dueTitle">设置预产期</span>
+      <button type="button" class="w-x" id="dueClose" aria-label="关闭">×</button>
+    </div>
+    <p class="w-tip">只填预产期，页面会按日期自动推算孕周；不设置就不显示孕周。两个页面都会同步生效。</p>
+    <input type="date" class="w-input" id="dueInput" value="{{ due_date_iso }}" aria-label="预产期">
+    <p class="w-err" id="dueErr"></p>
+    <div class="w-actions">
+      <button type="button" class="w-btn primary" id="dueSave">保存</button>
+      <button type="button" class="w-btn ghost" id="dueClear"{% if not due_date_iso %} hidden{% endif %}>清除</button>
+    </div>
+  </div>
+</div>
+
+<div class="w-mask" id="calModal" hidden>
+  <div class="cal-panel" role="dialog" aria-modal="true" aria-label="选择日期">
+    <div class="cal-head">
+      <button type="button" class="cal-nav" id="calPrev" aria-label="上个月">‹</button>
+      <div class="cal-title" id="calTitle">月历</div>
+      <button type="button" class="cal-nav" id="calNext" aria-label="下个月">›</button>
+    </div>
+    <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-foot">
+      <span class="cal-legend">三格：上午 / 下午 / 晚上</span>
+      <button type="button" class="cal-today" id="calToday">回到今天</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SEL = "{{ sel_date_iso }}";
+  var basePath = location.pathname;
+
+  function byId(id) { return document.getElementById(id); }
+  function onClick(el, fn) { if (el) el.addEventListener('click', fn); }
+  function openMask(m) {
+    if (!m) return;
+    m.hidden = false;
+    document.body.classList.add('w-modal-open');
+  }
+  function closeMask(m) {
+    if (!m) return;
+    m.hidden = true;
+    var stillOpen = document.querySelector('.w-mask:not([hidden])');
+    if (!stillOpen) document.body.classList.remove('w-modal-open');
+  }
+
+  /* ---------------- 设置预产期 ---------------- */
+  var dueModal = byId('dueModal');
+  var dueInput = byId('dueInput');
+  var dueErr = byId('dueErr');
+  var dueClear = byId('dueClear');
+  var dueBusy = false;
+
+  function openDue(e) {
+    if (e) e.preventDefault();
+    if (!dueModal) return;
+    dueErr.textContent = '';
+    openMask(dueModal);
+  }
+  function closeDue() { closeMask(dueModal); }
+  function postDue(val) {
+    if (dueBusy) return;
+    dueBusy = true;
+    dueModal.classList.add('w-busy');
+    dueErr.textContent = '';
+    fetch('/api/settings', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ due_date: val })
+    }).then(function (r) {
+      return r.json().catch(function () {
+        return { ok: false, error: '服务返回异常（HTTP ' + r.status + '）' };
+      });
+    }).then(function (d) {
+      dueBusy = false;
+      dueModal.classList.remove('w-busy');
+      if (!d.ok) {
+        dueErr.textContent = d.error || '保存失败，请重试';
+        return;
+      }
+      location.reload();
+    }).catch(function () {
+      dueBusy = false;
+      dueModal.classList.remove('w-busy');
+      dueErr.textContent = '网络不通，未保存成功，请重试';
+    });
+  }
+
+  onClick(byId('dueSet'), openDue);
+  onClick(byId('dueOpen'), openDue);
+  onClick(byId('dueClose'), closeDue);
+  onClick(byId('dueSave'), function () {
+    var v = (dueInput.value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      dueErr.textContent = '请先选择一个预产期日期';
+      dueInput.focus();
+      return;
+    }
+    postDue(v);
+  });
+  onClick(dueClear, function () { postDue(''); });
+  if (dueModal) dueModal.addEventListener('click', function (e) {
+    if (e.target === dueModal) closeDue();
+  });
+
+  /* ---------------- 月历浮层 ---------------- */
+  var calModal = byId('calModal');
+  var calGrid = byId('calGrid');
+  var calTitle = byId('calTitle');
+  var calPrev = byId('calPrev');
+  var calNext = byId('calNext');
+  var calMonth = null;
+  var calData = null;
+  var calSeq = 0;
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function shiftMonth(ym, delta) {
+    var y = Number(ym.slice(0, 4));
+    var m = Number(ym.slice(5, 7));
+    var d = new Date(y, m - 1 + delta, 1);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+  }
+  function showCalMsg(text, color) {
+    calGrid.innerHTML = '<div class="cal-blank" style="grid-column:1/-1;text-align:center;color:' + color
+      + ';font-size:12px;padding:26px 0">' + text + '</div>';
+  }
+
+  function loadMonth(ym) {
+    var seq = ++calSeq;
+    showCalMsg('加载中…', 'var(--muted)');
+    fetch('/api/movement/calendar?month=' + encodeURIComponent(ym), {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (seq !== calSeq) return;
+      if (!d.ok) {
+        showCalMsg(d.error || '加载失败', '#d9534f');
+        return;
+      }
+      calData = d;
+      calMonth = d.month;
+      calTitle.textContent = d.title;
+      calPrev.disabled = d.month <= d.min_month;
+      calNext.disabled = d.month >= d.max_month;
+      renderGrid(d);
+    }).catch(function () {
+      if (seq !== calSeq) return;
+      showCalMsg('加载失败，请重试', '#d9534f');
+    });
+  }
+
+  function renderGrid(d) {
+    var html = '';
+    var i;
+    for (i = 0; i < d.first_weekday; i++) html += '<span class="cal-blank"></span>';
+    for (i = 0; i < d.days.length; i++) {
+      var day = d.days[i];
+      var cls = 'cal-cell';
+      if (day.is_today) cls += ' is-today';
+      if (day.date === SEL) cls += ' is-sel';
+      html += '<button type="button" class="' + cls + '" data-date="' + day.date + '"'
+        + (day.selectable ? '' : ' disabled') + '>'
+        + '<span class="cal-dnum">' + day.day + '</span>'
+        + '<span class="cal-cells"><i class="' + day.cells[0] + '"></i><i class="' + day.cells[1] + '"></i><i class="' + day.cells[2] + '"></i></span>'
+        + (day.gest ? '<span class="cal-gest">' + day.gest + '</span>' : '')
+        + '</button>';
+    }
+    calGrid.innerHTML = html;
+  }
+
+  function openCal(e) {
+    if (e) e.preventDefault();
+    if (!calModal) return;
+    openMask(calModal);
+    var ym = (SEL || '').slice(0, 7);
+    if (!ym) {
+      var n = new Date();
+      ym = n.getFullYear() + '-' + pad2(n.getMonth() + 1);
+    }
+    loadMonth(ym);
+  }
+  function closeCal() { closeMask(calModal); }
+
+  onClick(byId('calOpen'), openCal);
+  onClick(calPrev, function () { if (calMonth) loadMonth(shiftMonth(calMonth, -1)); });
+  onClick(calNext, function () { if (calMonth) loadMonth(shiftMonth(calMonth, 1)); });
+  onClick(byId('calToday'), function () {
+    if (calData && SEL === calData.today) { closeCal(); return; }
+    location.href = basePath;  // 不带 date 即今天
+  });
+  if (calGrid) calGrid.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.cal-cell') : null;
+    if (!btn || btn.disabled) return;
+    var date = btn.getAttribute('data-date');
+    if (date === SEL) { closeCal(); return; }
+    location.href = basePath + '?date=' + date;
+  });
+  if (calModal) calModal.addEventListener('click', function (e) {
+    if (e.target === calModal) closeCal();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (calModal && !calModal.hidden) closeCal();
+    if (dueModal && !dueModal.hidden) closeDue();
+  });
+
+  /* 深链：#calendar 自动弹月历；#due 自动弹预产期设置 */
+  if (location.hash === '#calendar') {
+    openCal();
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  } else if (location.hash === '#due') {
+    openDue();
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+</script>

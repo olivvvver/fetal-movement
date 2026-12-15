@@ -1,0 +1,254 @@
+/* 孕周徽章 / 日期按钮 / 设置预产期弹窗 / 月历浮层（汇总页与原始数据页共用） */
+
+header.top h1 { flex-wrap: wrap; }
+
+/* 顶部孕周徽章：点击打开预产期设置 */
+.gw-chip {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.gw-chip:hover { border-color: var(--accent); }
+.gw-chip:active { opacity: .85; }
+
+/* 日期栏里替换原生 date 输入框的按钮 */
+.dn-date {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--chip);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+  transition: border-color .15s ease;
+}
+.dn-date:hover { border-color: var(--accent); }
+.dn-date:focus-visible { border-color: var(--accent); }
+.dn-caret { font-size: 10px; color: var(--muted); line-height: 1; }
+
+/* 通用遮罩与弹窗外壳（z-index 高于原「记胎动」弹窗的 50） */
+.w-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 22, 26, .45);
+}
+.w-mask[hidden] { display: none; }
+body.w-modal-open { overflow: hidden; }
+.w-modal {
+  width: 100%;
+  max-width: 360px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+.w-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.w-title { font-size: 16px; font-weight: 700; }
+.w-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.w-x:hover { color: var(--accent); background: var(--accent-soft); }
+.w-tip { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.w-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--chip);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+}
+.w-input:focus { border-color: var(--accent); }
+.w-err { margin: 10px 0 0; font-size: 12px; color: #d9534f; text-align: center; }
+.w-err:empty { display: none; }
+.w-actions { display: flex; gap: 8px; margin-top: 14px; }
+.w-btn {
+  flex: 1;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.w-btn.primary {
+  color: #fff;
+  background: var(--grad-btn, linear-gradient(135deg, #e25c8f 0%, #c93b72 100%));
+  box-shadow: 0 6px 16px rgba(201, 59, 114, .25);
+}
+.w-btn.primary:active { opacity: .88; }
+.w-btn.ghost { color: var(--accent-deep); background: var(--accent-soft); }
+.w-btn.ghost:hover { background: var(--accent); color: #fff; }
+.w-btn[hidden] { display: none; }
+.w-mask.w-busy .w-btn,
+.w-mask.w-busy .w-input { opacity: .5; pointer-events: none; }
+
+/* 月历浮层 */
+.cal-panel {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px 14px 12px;
+  box-shadow: var(--shadow);
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cal-title {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cal-nav {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cal-nav:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-deep); }
+.cal-nav:disabled { opacity: .3; cursor: default; }
+.cal-week,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-week { margin-bottom: 4px; }
+.cal-week span {
+  text-align: center;
+  font-size: 11px;
+  color: var(--faint);
+  padding: 2px 0;
+}
+.cal-blank { min-height: 52px; }
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 1px 3px;
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease, border-color .15s ease;
+}
+.cal-cell:hover:not(:disabled) { background: var(--accent-soft); }
+.cal-cell:focus-visible { outline: none; border-color: var(--accent); }
+.cal-cell.is-today { border-color: #3b82f6; }
+.cal-cell.is-sel { border-color: var(--accent); }
+.cal-cell.is-sel .cal-dnum { color: var(--accent-deep); }
+.cal-cell:disabled { cursor: default; opacity: .4; }
+.cal-dnum {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cal-cells { display: flex; gap: 2px; }
+.cal-cells i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.cal-cells i.ok { background: var(--bar-good, #1D9E75); }
+.cal-cells i.bad { background: var(--bar-bad, #C98A2B); }
+.cal-cells i.rest { background: var(--line-strong); }
+.cal-gest {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--faint);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.cal-legend { font-size: 10px; color: var(--faint); line-height: 1.4; }
+.cal-today {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cal-today:hover { background: var(--accent); color: #fff; }
+
+@media (prefers-color-scheme: dark) {
+  .cal-cell.is-today { border-color: #6aa9ff; }
+  .cal-cell.is-sel { border-color: var(--accent); }
+}
+
+@media (max-width: 400px) {
+  .cal-panel { padding: 12px 10px 10px; }
+  .cal-week, .cal-grid { gap: 3px; }
+  .cal-cell { min-height: 50px; }
+}

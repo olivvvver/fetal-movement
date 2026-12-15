@@ -152,20 +152,6 @@ header.top nav a:hover {
   padding: 6px 8px;
   box-shadow: var(--shadow-sm);
 }
-.datenav input[type="date"] {
-  flex: 0 1 170px;
-  min-width: 128px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--text);
-  background: var(--chip);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  outline: none;
-  transition: border-color .15s ease;
-}
-.datenav input[type="date"]:focus { border-color: var(--accent); }
 .dn-btn {
   display: inline-flex;
   align-items: center;
@@ -718,6 +704,7 @@ body.modal-open { overflow: hidden; }
   .slot-num { font-size: 27px; }
   .dn-today, .dn-all { margin-left: 0; }
 }
+{% include "_widgets.css" %}
 </style>
 </head>
 <body>
@@ -764,25 +751,24 @@ body.modal-open { overflow: hidden; }
 
 <div class="wrap">
   <header class="top">
-    <h1>胎动记录<span class="sub">{{ today_label }}</span></h1>
+    <h1>胎动记录<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}</button>{% endif %}</h1>
     <nav>
       <a href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
+      <a href="#" id="dueSet">设置</a>
       <a href="/records/logout">退出</a>
     </nav>
   </header>
 
-  <form class="datenav" method="get" action="/records">
+  <div class="datenav">
     <a class="dn-btn" href="/records?date={{ prev_date }}" title="前一天" aria-label="前一天">‹</a>
-    <input type="date" name="date" value="{{ sel_date_iso }}"
-           min="{{ min_date_iso }}" max="{{ max_date_iso }}"
-           onchange="this.form.submit()" aria-label="选择日期">
+    <button type="button" class="dn-date" id="calOpen" aria-label="选择日期">{{ today_label }}<span class="dn-caret">▾</span></button>
     {% if next_date %}
     <a class="dn-btn" href="/records?date={{ next_date }}" title="后一天" aria-label="后一天">›</a>
     {% else %}
     <span class="dn-btn disabled" title="已是今天">›</span>
     {% endif %}
     {% if not is_today_selected %}<a class="dn-today" href="/records">回到今天</a>{% endif %}
-  </form>
+  </div>
 
   {% if error %}<div class="card err">{{ error }}</div>{% endif %}
 
@@ -936,6 +922,8 @@ body.modal-open { overflow: hidden; }
     </div>
   </div>
 </div>
+
+{% include "_widgets.html" %}
 
 {% endif %}
 

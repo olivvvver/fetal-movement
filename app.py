@@ -48,6 +48,88 @@ def get_conn():
     )
 
 
+# ---------------------------------------------------------------------------
+# 应用设置与孕周（app_setting 表；目前只存预产期 due_date）
+# ---------------------------------------------------------------------------
+
+DUE_KEY = "due_date"
+PREGNANCY_DAYS = 280            # 孕 0 周 0 天 = 预产期 - 280 天；预产期当天 = 孕 40 周 0 天
+MAX_GEST_DAYS = 41 * 7          # 月历可选上限：孕 41 周 0 天 = 预产期 + 7 天
+
+
+def get_setting(key):
+    """读取单个应用设置；不存在返回 None。"""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT v FROM app_setting WHERE k = %s", (key,))
+            row = cur.fetchone()
+        return row["v"] if row else None
+    finally:
+        conn.close()
+
+
+def save_setting(key, value):
+    """写入单个应用设置；value 为 None 表示删除。"""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            if value is None:
+                cur.execute("DELETE FROM app_setting WHERE k = %s", (key,))
+            else:
+                cur.execute(
+                    "INSERT INTO app_setting (k, v) VALUES (%s, %s) "
+                    "ON DUPLICATE KEY UPDATE v = VALUES(v)",
+                    (key, value),
+                )
+    finally:
+        conn.close()
+
+
+def parse_iso_date(raw):
+    """解析 YYYY-MM-DD；空值或非法返回 None。"""
+    try:
+        return datetime.datetime.strptime(str(raw).strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def get_due_date():
+    """读取已设置的预产期；未设置或格式不对返回 None。"""
+    return parse_iso_date(get_setting(DUE_KEY) or "")
+
+
+def gestation(d, due):
+    """按预产期推算某一天的孕周；未设置预产期或该日早于孕 0 周 0 天返回 None。"""
+    if due is None or d is None:
+        return None
+    total = PREGNANCY_DAYS - (due - d).days
+    if total < 0:
+        return None
+    weeks, days = divmod(total, 7)
+    return {
+        "weeks": weeks,
+        "days": days,
+        "cell_text": f"{weeks}+{days}",                                  # 月历格子：28+3 / 28+0
+        "chip_text": f"孕 {weeks}+{days}" if days else f"孕 {weeks}",    # 顶部徽章：孕 28+3 / 孕 28
+    }
+
+
+def calendar_bounds(today_d, first_record_d, due):
+    """月历可选日期范围（含两端）。
+
+    已设置预产期：孕 0 周 0 天（预产期 - 280 天）～ min(今天, 孕 41 周 0 天即预产期 + 7 天)；
+    未设置预产期：最早记录日 ～ 今天（未来日期始终不可选）。
+    """
+    if due is not None:
+        lo = due - datetime.timedelta(days=PREGNANCY_DAYS)
+        hi = min(today_d, due + datetime.timedelta(days=MAX_GEST_DAYS - PREGNANCY_DAYS))
+    else:
+        lo = first_record_d
+        hi = today_d
+    return lo, hi
+
+
 def get_client_ip():
     """取客户端真实 IP；本机回环且有 XFF 时优先采用，最后去掉 v4-mapped 前缀。"""
     ip = (request.remote_addr or "").strip()
@@ -531,6 +613,89 @@ def recent():
         conn.close()
 
 
+@app.route("/api/settings", methods=["GET", "POST"])
+def api_settings():
+    """读取 / 保存应用设置：目前只有预产期 due_date（POST 空字符串表示清除）。"""
+    if request.method == "GET":
+        due = get_due_date()
+        return jsonify(ok=True, due_date=due.strftime("%Y-%m-%d") if due else None)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form
+    raw = str(data.get("due_date") or "").strip()
+    if raw == "":
+        save_setting(DUE_KEY, None)
+        return jsonify(ok=True, due_date=None, message="已清除预产期")
+    d = parse_iso_date(raw)
+    if d is None:
+        return jsonify(ok=False, error="预产期格式应为 YYYY-MM-DD"), 400
+    save_setting(DUE_KEY, d.strftime("%Y-%m-%d"))
+    gest = gestation(count_date(now_cn()), d)
+    return jsonify(
+        ok=True,
+        due_date=d.strftime("%Y-%m-%d"),
+        gest_today=gest["chip_text"] if gest else None,
+        message="已保存预产期",
+    )
+
+
+@app.get("/api/movement/calendar")
+def api_calendar():
+    """月历数据：某月每日三时段达标状态（三格）+ 孕周 + 可选/可翻月范围。"""
+    now = now_cn()
+    today_d = count_date(now)
+    try:
+        view = datetime.datetime.strptime(
+            (request.args.get("month") or "").strip(), "%Y-%m"
+        ).date().replace(day=1)
+    except ValueError:
+        view = today_d.replace(day=1)
+
+    rows = fetch_rows()
+    an = analyze(rows, now)
+    due = get_due_date()
+    first_d = min([an["clusters"][0]["day"]] + [today_d]) if an["clusters"] else today_d
+    lo, hi = calendar_bounds(today_d, first_d, due)
+    min_month = lo.replace(day=1)
+    max_month = hi.replace(day=1)
+    if view < min_month:
+        view = min_month
+    if view > max_month:
+        view = max_month
+
+    if view.month == 12:
+        next_m = view.replace(year=view.year + 1, month=1)
+    else:
+        next_m = view.replace(month=view.month + 1)
+
+    days = []
+    d = view
+    while d < next_m:
+        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now)
+        gest = gestation(d, due)
+        days.append({
+            "date": d.strftime("%Y-%m-%d"),
+            "day": d.day,
+            "cells": [_cell_state(day["slots"][k]["status"]) for k in ("am", "pm", "ev")],
+            "gest": gest["cell_text"] if gest else None,
+            "selectable": lo <= d <= hi,
+            "is_today": d == today_d,
+        })
+        d += datetime.timedelta(days=1)
+
+    return jsonify(
+        ok=True,
+        month=view.strftime("%Y-%m"),
+        title=f"{view.year}年{view.month}月",
+        first_weekday=view.weekday(),  # 0 = 周一
+        days=days,
+        today=today_d.strftime("%Y-%m-%d"),
+        min_month=min_month.strftime("%Y-%m"),
+        max_month=max_month.strftime("%Y-%m"),
+        due_date=due.strftime("%Y-%m-%d") if due else None,
+    )
+
+
 # ---------------------------------------------------------------------------
 # 页面
 # ---------------------------------------------------------------------------
@@ -591,9 +756,14 @@ def build_page_context(selected_d=None):
 
     first_d = min([an["clusters"][0]["day"]] + [today_d]) if an["clusters"] else today_d
 
+    due = get_due_date()
+    gest = gestation(sel_d, due)
+
     return {
         "authed": True,
         "today_label": f"{sel_d.month}月{sel_d.day}日 {WEEKDAYS[sel_d.weekday()]}",
+        "gest_label": gest["chip_text"] if gest else None,
+        "due_date_iso": due.strftime("%Y-%m-%d") if due else "",
         "today": today_day,
         "has_today_data": today_day["raw"] > 0,
         "has_qual": today_day["qual_slots"] > 0,
@@ -654,9 +824,15 @@ def build_raw_context(selected_d=None):
         sel_d, an["day_clusters"].get(sel_d, {}), now
     )
     first_d = min([an["clusters"][0]["day"]] + [today_d]) if an["clusters"] else today_d
+
+    due = get_due_date()
+    gest = gestation(sel_d, due)
+
     return {
         "authed": True,
         "today_label": f"{sel_d.month}月{sel_d.day}日 {WEEKDAYS[sel_d.weekday()]}",
+        "gest_label": gest["chip_text"] if gest else None,
+        "due_date_iso": due.strftime("%Y-%m-%d") if due else "",
         "sel_title": "今天" if sel_d == today_d else f"{sel_d.month}月{sel_d.day}日",
         "today_raw": sel_day["raw"],
         "today_minutes": sel_day["minutes"],
@@ -699,7 +875,8 @@ def records():
     except Exception as e:
         return render_template(
             "records.html", authed=True, error=str(e), today=None,
-            today_label="", has_today_data=False, has_qual=False,
+            today_label="", gest_label=None, due_date_iso="",
+            has_today_data=False, has_qual=False,
             chart=[], peak=1, history=[], total_raw=0, total_minutes=0,
             sel_date_iso="", is_today_selected=True, prev_date=None,
             next_date=None, max_date_iso="", min_date_iso="",
@@ -723,6 +900,7 @@ def records_raw():
     except Exception as e:
         return render_template(
             "raw.html", authed=True, error=str(e), today_label="",
+            gest_label=None, due_date_iso="",
             today_raw=0, today_minutes=0, total_raw=0, total_minutes=0, days=[],
             sel_title="今天", filtered=False, sel_date_iso="",
             is_today_selected=True, prev_date=None, next_date=None,

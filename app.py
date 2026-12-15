@@ -31,6 +31,8 @@ COUNT_DAY_START_HOUR = 5        # 计数日从 05:00 开始；00:00-04:59 归前
 MERGE_GAP_SECONDS = 300         # 相邻两次间隔 <=5 分钟算同一串（同一次）
 SESSION_LIMIT_MINUTES = 60      # 每个时段从第一次胎动起算 1 小时
 PASS_COUNT = 3                  # 1 小时内满 3 次达标
+RECORDER_LABELS = {"mom": "妈妈", "dad": "爸爸"}
+DEFAULT_RECORDER = "mom"
 SLOTS = (
     ("am", "上午", "05–12"),
     ("pm", "下午", "12–18"),
@@ -57,6 +59,16 @@ def get_client_ip():
     if ip.startswith("::ffff:"):
         ip = ip[7:]
     return ip or None
+
+
+def parse_recorder(raw):
+    """记录人代号：缺省为 mom；只接受已登记代号，非法返回 None。"""
+    if raw is None or str(raw).strip() == "":
+        return DEFAULT_RECORDER
+    code = str(raw).strip().lower()
+    if code not in RECORDER_LABELS:
+        return None
+    return code
 
 
 def unauthorized():
@@ -310,7 +322,7 @@ def fetch_rows(conn=None):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, moved_at, note FROM movement_log "
+                "SELECT id, moved_at, note, recorder FROM movement_log "
                 "ORDER BY moved_at ASC, id ASC"
             )
             return cur.fetchall()
@@ -323,7 +335,11 @@ def fetch_rows(conn=None):
 # API
 # ---------------------------------------------------------------------------
 
-def insert_record(moved_at_raw, note):
+def insert_record(moved_at_raw, note, recorder_raw=None):
+    recorder = parse_recorder(recorder_raw)
+    if recorder is None:
+        return jsonify(ok=False, error="who 仅支持 mom / dad"), 400
+
     try:
         dt = parse_at(moved_at_raw)
     except (ValueError, OverflowError) as e:
@@ -341,13 +357,15 @@ def insert_record(moved_at_raw, note):
         with conn.cursor() as cur:
             if dt is None:
                 cur.execute(
-                    "INSERT INTO movement_log (moved_at, note, ip) VALUES (NOW(), %s, %s)",
-                    (note, ip),
+                    "INSERT INTO movement_log (moved_at, note, ip, recorder) "
+                    "VALUES (NOW(), %s, %s, %s)",
+                    (note, ip, recorder),
                 )
             else:
                 cur.execute(
-                    "INSERT INTO movement_log (moved_at, note, ip) VALUES (%s, %s, %s)",
-                    (dt, note, ip),
+                    "INSERT INTO movement_log (moved_at, note, ip, recorder) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (dt, note, ip, recorder),
                 )
             new_id = cur.lastrowid
             cur.execute("SELECT moved_at FROM movement_log WHERE id = %s", (new_id,))
@@ -370,7 +388,8 @@ def insert_record(moved_at_raw, note):
         if target is None or day_obj is None:
             return jsonify(
                 ok=True, id=new_id, moved_at=moved_at.strftime("%Y-%m-%d %H:%M:%S"),
-                note=note, ip=ip, today_count=0,
+                note=note, ip=ip, recorder=recorder,
+                recorder_label=RECORDER_LABELS[recorder], today_count=0,
                 message="已记录",
             )
 
@@ -388,11 +407,25 @@ def insert_record(moved_at_raw, note):
         else:
             suffix = "（1 小时计数窗口已过）"
 
+        who_prefix = (
+            f"已记录（{RECORDER_LABELS[recorder]}），"
+            if recorder != DEFAULT_RECORDER else "已记录，"
+        )
+        extra = {}
         if pos_in_cluster > 0:
-            cont = "与上次连续，仍算本时段"
+            prev = c["items"][pos_in_cluster - 1]
+            prev_code = prev.get("recorder") or DEFAULT_RECORDER
+            gap = max(0, int(round((moved_at - prev["moved_at"]).total_seconds())))
+            extra = {"prev_recorder": prev_code, "gap_seconds": gap}
+            if prev_code == recorder:
+                cont = "与上次连续，仍算本时段"
+            else:
+                gap_label = f"{max(1, gap)} 秒" if gap < 60 else f"{int(math.ceil(gap / 60))} 分钟"
+                prev_name = RECORDER_LABELS.get(prev_code, prev_code)
+                cont = f"与{prev_name} {gap_label}前的记录连续，仍算本时段"
         else:
             cont = "本时段"
-        message = f"已记录，{cont}第 {idx} 次{suffix}"
+        message = f"{who_prefix}{cont}第 {idx} 次{suffix}"
 
         return jsonify(
             ok=True,
@@ -400,10 +433,13 @@ def insert_record(moved_at_raw, note):
             moved_at=moved_at.strftime("%Y-%m-%d %H:%M:%S"),
             note=note,
             ip=ip,
+            recorder=recorder,
+            recorder_label=RECORDER_LABELS[recorder],
             today_count=day_obj["raw"],
             slot=slot["name"],
             slot_count=idx,
             message=message,
+            **extra,
         )
     finally:
         conn.close()
@@ -425,8 +461,8 @@ def index():
         ok=True,
         service="fetal-movement-api",
         endpoints=[
-            "GET  /api/movement/add?note=xxx&at=2026-12-14 19:45:00",
-            "POST /api/movement  {moved_at, note}",
+            "GET  /api/movement/add?note=xxx&at=2026-12-14 19:45:00&who=dad",
+            "POST /api/movement  {moved_at, note, who}",
             "GET  /api/movement/today",
             "GET  /api/movement/recent?n=10",
             "GET  /records      汇总页（段涛口径：5 分钟归并 / 三个时段 / 1 小时内满 3 次达标）",
@@ -440,16 +476,21 @@ def add_post():
     data = request.get_json(silent=True) or {}
     moved_at = data.get("moved_at") or data.get("at")
     note = data.get("note")
+    who = data.get("who") or data.get("recorder")
     if moved_at is None and request.form:
         moved_at = request.form.get("moved_at") or request.form.get("at")
         note = note if note is not None else request.form.get("note")
-    return insert_record(moved_at, note)
+        who = who if who is not None else (request.form.get("who") or request.form.get("recorder"))
+    return insert_record(moved_at, note, who)
 
 
 @app.get("/api/movement/add")
 def add_get():
     """最省事的写法：快捷指令一个 GET 就能记录，时间默认当前时刻。"""
-    return insert_record(request.args.get("at"), request.args.get("note"))
+    return insert_record(
+        request.args.get("at"), request.args.get("note"),
+        request.args.get("who") or request.args.get("recorder"),
+    )
 
 
 @app.get("/api/movement/today")
@@ -493,7 +534,7 @@ def recent():
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, moved_at, note, ip, created_at FROM movement_log "
+                "SELECT id, moved_at, note, ip, recorder, created_at FROM movement_log "
                 "ORDER BY moved_at DESC, id DESC LIMIT %s",
                 (n,),
             )
@@ -501,6 +542,9 @@ def recent():
         for r in rows:
             r["moved_at"] = r["moved_at"].strftime("%Y-%m-%d %H:%M:%S")
             r["created_at"] = r["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+            r["recorder_label"] = RECORDER_LABELS.get(
+                r.get("recorder") or DEFAULT_RECORDER, r.get("recorder")
+            )
         return jsonify(ok=True, count=len(rows), items=rows)
     finally:
         conn.close()
@@ -602,10 +646,13 @@ def build_raw_context(selected_d=None):
     for c in an["clusters"]:
         for it in c["items"]:
             prefix = "次日 " if it["moved_at"].date() != c["day"] else ""
+            rec_code = it.get("recorder") or DEFAULT_RECORDER
             groups_by_day.setdefault(c["day"], []).append({
                 "time": prefix + it["moved_at"].strftime("%H:%M:%S"),
                 "note": it["note"] or "",
                 "slot": slot_names[c["slot"]],
+                "recorder": rec_code,
+                "recorder_label": RECORDER_LABELS.get(rec_code, rec_code),
             })
 
     raw_days = []

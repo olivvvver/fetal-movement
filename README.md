@@ -28,6 +28,7 @@
 ## 它能做什么
 
 - **一键记录**：手机快捷指令发一个 GET 请求就记下当前时间，返回「本时段第 N 次 / 还差几次达标」。
+- **家人帮记**：孕妈不方便操作手机时，家人用自己手机上的同款快捷指令帮忙记录（带 `who=dad`），可选「补记几分钟前」；记录人只在原始数据页标注，不影响统计口径。
 - **原始数据完整保留**：库里存的是每一次感觉到胎动的时间点，不丢原始信息，换算法也能重算。
 - **自动归并**：相邻两次间隔 ≤5 分钟自动算作同一次胎动，能看出「哪几下其实是一串」。
 - **三时段达标判断**：上午 / 下午 / 晚上各自独立计数，1 小时内满 3 次算达标；一天至少 1–2 个时段达标判为正常。
@@ -97,7 +98,7 @@
 ### 原始数据页 `/records/raw`
 
 - 四张统计卡：所选日「动了多少下 / 多少分钟」+ 累计「动了多少下 / 多少分钟」
-- 按日期列出全部原始记录：精确到秒、带「次日」标记和所属时段
+- 按日期列出全部原始记录：精确到秒、带「次日」标记和所属时段；家人帮记的记录会带「爸爸帮记」小标签
 - 选择日期后只显示那天的记录，可点「查看全部日期」回到全量列表
 
 > 页面不显示 IP，但接口写入时会照常把来源 IP 存进数据库。
@@ -199,10 +200,10 @@ gunicorn --workers 2 --threads 4 --bind "[::]:8899" app:app
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/health` | 健康检查，返回 `{"ok":true,"db":"up"}` |
-| `GET` | `/api/movement/add` | **快捷指令入口**。记录一次胎动，可带 `at=`（时间）和 `note=`（备注） |
-| `POST` | `/api/movement` | JSON 或表单提交 `{moved_at, note}` 新增记录 |
+| `GET` | `/api/movement/add` | **快捷指令入口**。记录一次胎动，可带 `at=`（时间）、`note=`（备注）、`who=`（记录人：`mom` / `dad`，缺省 `mom`） |
+| `POST` | `/api/movement` | JSON 或表单提交 `{moved_at, note, who}` 新增记录 |
 | `GET` | `/api/movement/today` | 今日（计数日）统计：有效次数、原始条数、分钟数、三时段状态 |
-| `GET` | `/api/movement/recent?n=10` | 最近 N 条原始记录（含 IP） |
+| `GET` | `/api/movement/recent?n=10` | 最近 N 条原始记录（含 IP、记录人） |
 | `GET` | `/records` | 汇总页（`?date=YYYY-MM-DD` 按日期查看） |
 | `GET` | `/records/raw` | 原始数据页（`?date=YYYY-MM-DD` 按日期筛选） |
 
@@ -218,10 +219,20 @@ curl -G "http://HOST:8899/api/movement/add" \
   --data-urlencode "at=2026-12-14 17:34:00" \
   --data-urlencode "note=左侧踢动"
 
+# 家人帮记（标记为爸爸）
+curl "http://HOST:8899/api/movement/add?key=$API_KEY&who=dad"
+
+# 帮记时补录几分钟前 + 备注（who 只接受 mom / dad）
+curl -G "http://HOST:8899/api/movement/add" \
+  --data-urlencode "key=$API_KEY" \
+  --data-urlencode "who=dad" \
+  --data-urlencode "at=2026-12-14 19:42:00" \
+  --data-urlencode "note=补记"
+
 # JSON 新增
 curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"moved_at":"2026-12-14 20:06:00","note":"连续打嗝"}'
+  -d '{"moved_at":"2026-12-14 20:06:00","note":"连续打嗝","who":"mom"}'
 ```
 
 `/api/movement/add` 返回示例（`message` 可直接在快捷指令通知里显示）：
@@ -233,6 +244,8 @@ curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
   "moved_at": "2026-12-14 19:47:00",
   "note": null,
   "ip": "203.0.113.10",
+  "recorder": "mom",
+  "recorder_label": "妈妈",
   "today_count": 12,
   "slot": "晚上",
   "slot_count": 3,
@@ -240,8 +253,9 @@ curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
 }
 ```
 
-连续动作（与上次间隔 ≤5 分钟）会返回：「已记录，与上次连续，仍算本时段第 N 次（还差 X 次达标）」。
-未填 `at` 时取数据库 `NOW()`（容器/MySQL 时区需为 `+08:00`）。
+连续动作（与上次间隔 ≤5 分钟）会返回：「已记录，与上次连续，仍算本时段第 N 次（还差 X 次达标）」；
+如果这一下是另一位家人帮记的，会说明是谁的记录：「已记录（爸爸），与妈妈 40 秒前的记录连续，仍算本时段第 1 次（还差 2 次达标）」，并额外返回 `prev_recorder`、`gap_seconds`。
+未填 `at` 时取数据库 `NOW()`（容器/MySQL 时区需为 `+08:00`）。`who` 缺省为 `mom`，传入未登记的代号返回 400。
 
 ---
 
@@ -256,6 +270,19 @@ curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
 7. 首次运行会弹「是否允许访问本地网络」，必须允许
 
 之后每次点一下就会记下当前时间，并弹出「已记录，本时段第 2 次（还差 1 次达标）」之类的提示，快捷指令本身不需要随口径调整。
+
+### 家人帮记（爸爸手机）
+
+孕妈不方便操作手机时，家人可以在自己手机上装一个同款快捷指令，URL 带上 `who=dad`：
+
+```
+http://你的域名或IP:8899/api/movement/add?key=你的令牌&who=dad
+```
+
+- 通知会显示「已记录（爸爸），本时段第 2 次（还差 1 次达标）」；若与妈妈刚记的那一下在 5 分钟内，会提示「与妈妈 40 秒前的记录连续，仍算本时段第 1 次」，提醒没有多算一次有效胎动。
+- **可选菜单（补记几分钟前）**：在「获取 URL 的内容」前加「从菜单中选择」，菜单一「现在就动了一下」直接用上面的 URL；菜单二「补记刚才几分钟前」→「询问输入」（数字，单位分钟）→「调整日期」（当前日期，减去输入值，单位分钟）→「格式化日期」（自定义 `yyyy-MM-dd HH:mm:ss`）→「URL 编码」→ 把编码结果作为 `at` 拼在 URL 后面。默认选「现在就动了一下」，避免影响 1 小时计数窗口的起点。
+- 触发方式：主屏幕图标、轻点背面双击或 Siri（如「嘿 Siri，帮记胎动」）；要在锁屏时也能运行，在快捷指令详情里打开「在锁屏状态下运行」。
+- 不要用 iCloud 公开链接分享快捷指令（链接里含令牌）；两台手机用同一个令牌即可。重复记录不必拦截：5 分钟内的两次会归入同一串，有效次数不变，仅原始条数多 1。
 
 **网络提示**：
 - 局域网内直接把地址写成 `http://<主机局域网IP>:8899/...`。
@@ -274,6 +301,7 @@ CREATE TABLE `movement_log` (
   `moved_at` datetime NOT NULL COMMENT '胎动发生时间（本地时间 +08:00）',
   `note` varchar(255) DEFAULT NULL COMMENT '备注：如 左侧踢动 / 连续打嗝 / 力度强',
   `ip` varchar(45) DEFAULT NULL COMMENT '来源 IP',
+  `recorder` varchar(16) NOT NULL DEFAULT 'mom' COMMENT '记录人：mom / dad',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录写入时间',
   PRIMARY KEY (`id`),
   KEY `idx_moved_at` (`moved_at`)
@@ -282,6 +310,7 @@ CREATE TABLE `movement_log` (
 
 - `ip` 字段可空：接口写入时自动记录来源地址（IPv4/IPv6，去掉 `::ffff:` 前缀；仅回环来源才信任 `X-Forwarded-For`）。
 - 历史数据若在加字段前写入，`ip` 为空属正常。
+- `recorder` 记录人：`mom`（默认）/ `dad`，由接口 `who` 参数写入；老数据加字段时默认回填为 `mom`。页面只在原始数据页给非 `mom` 的记录加「爸爸帮记」标签，汇总页和统计口径不受影响。
 
 ---
 

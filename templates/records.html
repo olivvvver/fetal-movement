@@ -889,7 +889,7 @@ body.modal-open { overflow: hidden; }
     <div id="recForm">
       <button type="button" class="rec-now" id="recNow">
         <span class="rec-now-main">此刻动了一下</span>
-        <span class="rec-now-sub">记为爸爸帮记 · 记录当前时间</span>
+        <span class="rec-now-sub">记录当前时间</span>
       </button>
 
       <div class="rec-or"><span>或补记几分钟前</span></div>
@@ -957,7 +957,7 @@ body.modal-open { overflow: hidden; }
     busy = true;
     mask.classList.add('busy');
     errEl.textContent = '';
-    var url = '/api/movement/add?who=dad';
+    var url = '/api/movement/add';
     if (minutes !== null) url += '&minutes_ago=' + encodeURIComponent(minutes);
     fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) {
@@ -974,7 +974,7 @@ body.modal-open { overflow: hidden; }
         }
         changed = true;
         msgEl.textContent = d.message || '已记录';
-        subEl.textContent = '记录时间 ' + (d.moved_at || '').slice(5) + ' · ' + (d.recorder_label || '爸爸') + '帮记';
+        subEl.textContent = '记录时间 ' + (d.moved_at || '').slice(5);
         form.hidden = true;
         result.hidden = false;
       })

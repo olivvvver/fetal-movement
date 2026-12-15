@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS `movement_log` (
   `moved_at` datetime NOT NULL COMMENT '胎动发生时间（本地时间 +08:00）',
   `note` varchar(255) DEFAULT NULL COMMENT '备注：如 左侧踢动 / 连续打嗝 / 力度强',
   `ip` varchar(45) DEFAULT NULL COMMENT '来源 IP',
-  `recorder` varchar(16) NOT NULL DEFAULT 'mom' COMMENT '记录人：mom / dad',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录写入时间',
   PRIMARY KEY (`id`),
   KEY `idx_moved_at` (`moved_at`)

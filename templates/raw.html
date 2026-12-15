@@ -314,14 +314,6 @@ ul.items li:hover { background: var(--chip); }
   padding: 1px 8px;
   border-radius: 999px;
 }
-.who {
-  font-size: 11px;
-  color: var(--accent-deep);
-  background: var(--accent-soft);
-  padding: 1px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
 .note { flex: 1; font-size: 13px; color: var(--muted); }
 
 .empty-state {
@@ -422,7 +414,6 @@ ul.items li:hover { background: var(--chip); }
         <li>
           <span class="t">{{ it.time }}</span>
           <span class="slot">{{ it.slot }}</span>
-          {% if it.recorder != 'mom' %}<span class="who" title="记录人：{{ it.recorder_label }}">{{ it.recorder_label }}帮记</span>{% endif %}
           {% if it.note %}<span class="note">{{ it.note }}</span>{% endif %}
         </li>
         {% endfor %}

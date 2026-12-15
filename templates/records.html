@@ -751,7 +751,7 @@ body.modal-open { overflow: hidden; }
 
 <div class="wrap">
   <header class="top">
-    <h1>胎动记录<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}</button>{% endif %}</h1>
+    <h1>胎动记录<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}<span class="gw-caret" aria-hidden="true">▾</span></button>{% endif %}</h1>
     <nav>
       <a href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
       <a href="#" id="dueSet">设置</a>

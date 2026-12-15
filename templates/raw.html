@@ -332,7 +332,7 @@ ul.items li:hover { background: var(--chip); }
 {% if authed %}
 <div class="wrap">
   <header class="top">
-    <h1>原始数据<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}</button>{% endif %}</h1>
+    <h1>原始数据<span class="sub">{{ today_label }}</span>{% if gest_label %}<button type="button" class="gw-chip" id="dueOpen" title="点击修改预产期">{{ gest_label }}<span class="gw-caret" aria-hidden="true">▾</span></button>{% endif %}</h1>
     <nav>
       <a href="/records?date={{ sel_date_iso }}">返回汇总</a>
       <a href="#" id="dueSet">设置</a>

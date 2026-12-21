@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F5">
+<title>胎动记录</title>
+<script>
+(function () {
+  try {
+    var v = localStorage.getItem('fetal-theme');
+    var dark = v === 'dark' || (v !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) {}
+})();
+</script>
+<style>
+{% include "_tokens.css" %}
+
+/* ---------- 汇总页专属样式 ---------- */
+.layout { display: flex; flex-direction: column; gap: 16px; }
+
+/* Hero：今日结论 */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 18px 16px;
+  background:
+    radial-gradient(420px 220px at 100% 0%, rgba(193, 63, 108, .12), transparent 70%),
+    linear-gradient(158deg, var(--surface) 0%, var(--rose-tint) 100%);
+}
+:root[data-theme="dark"] .hero {
+  background:
+    radial-gradient(420px 220px at 100% 0%, rgba(240, 143, 176, .12), transparent 70%),
+    linear-gradient(158deg, #241D21 0%, #2A1B22 100%);
+}
+.hero-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.hero-copy { min-width: 0; }
+.status-line { display: flex; align-items: center; gap: 8px; }
+.status-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sg-normal { background: var(--green-soft); color: var(--green-deep); }
+.sg-watching { background: var(--rose-soft); color: var(--rose-deep); }
+.sg-fail { background: var(--amber-soft); color: var(--amber-deep); }
+.sg-empty, .sg-none { background: var(--chip); color: var(--ink-2); }
+.hero-status {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 7vw, 42px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -.01em;
+}
+.hero-desc {
+  margin: 8px 0 0;
+  max-width: 34em;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.hero-ring { position: relative; width: 94px; height: 94px; flex: none; }
+.hero-ring svg { width: 100%; height: 100%; display: block; }
+.ring-track { fill: none; stroke: var(--line); stroke-width: 8; }
+.ring-arc { fill: none; stroke-width: 8; stroke-linecap: round; }
+.arc-ok { stroke: var(--green); }
+.arc-fail { stroke: var(--amber); }
+.arc-active { stroke: var(--rose); animation: arc-breathe 2.6s ease-in-out infinite; }
+.arc-none { stroke: var(--line-strong); }
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+.ring-label b { font-size: 21px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-label b span { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.ring-label small { font-size: 10px; color: var(--ink-3); letter-spacing: .06em; }
+@keyframes arc-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+.hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.metric { padding: 0 8px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.metric:first-child { padding-left: 0; border-left: 0; }
+.metric b {
+  font-size: clamp(19px, 4.4vw, 23px);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.metric span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+
+/* 三段节律 */
+.slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.slot-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--surface-warm);
+  transition: border-color .18s ease, background .18s ease;
+}
+.slot-card.is-current {
+  border-color: var(--rose);
+  background: linear-gradient(180deg, var(--rose-tint), var(--surface-warm));
+}
+.slot-card.is-current::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--rose);
+}
+.slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.slot-id { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.is-ok .slot-dot { background: var(--green); }
+.is-fail .slot-dot { background: var(--amber); }
+.is-counting .slot-dot, .is-waiting .slot-dot, .is-current .slot-dot { background: var(--rose); }
+.slot-id h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+.slot-range { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.now-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--rose-deep);
+  background: var(--rose-soft);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.slot-body { display: flex; gap: 12px; align-items: flex-start; }
+.slot-count-wrap { flex: none; width: 84px; }
+.slot-count { display: flex; align-items: baseline; gap: 4px; }
+.slot-count b {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.slot-count span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.tri { display: flex; gap: 4px; margin-top: 5px; }
+.tri i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+}
+.is-ok .tri i.on { background: var(--green); border-color: var(--green); }
+.is-fail .tri i.on { background: var(--amber); border-color: var(--amber); }
+.is-counting .tri i.on, .is-waiting .tri i.on { background: var(--rose); border-color: var(--rose); }
+.slot-info { min-width: 0; flex: 1; }
+.slot-sub { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 近 7 天 */
+.week-chart { display: flex; align-items: flex-end; gap: 2px; padding-top: 2px; }
+.wcol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wnum { font-size: 12px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; min-height: 18px; }
+.wtrack { height: 88px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.wbar {
+  width: 15px;
+  border-radius: 999px;
+  background: var(--bar-muted);
+  height: calc(var(--h, 0) * 1%);
+  min-height: 4px;
+  transition: height .5s var(--ease-out);
+}
+.wcol.is-today .wbar { background: var(--bar-today); }
+.wcol.is-zero .wbar { opacity: .35; }
+.wday { font-size: 10.5px; color: var(--ink-3); line-height: 1.3; }
+.wdate { font-size: 10px; color: var(--ink-3); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wcol.is-today .wday { color: var(--rose-deep); font-weight: 700; }
+.wcells { display: flex; gap: 3px; margin-top: 2px; }
+.wcells i { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
+.wcells i.ok { background: var(--green); }
+.wcells i.fail { background: var(--amber); }
+.wcells i.active { background: var(--rose); }
+.wcells i.none { background: var(--line-strong); }
+.week-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.week-legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 归并明细 */
+.groups { display: flex; flex-direction: column; }
+.g-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  min-height: 46px;
+}
+.g-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.g-time { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.g-body { min-width: 0; }
+.g-title { font-size: 12.5px; color: var(--ink); line-height: 1.5; }
+.g-slot { color: var(--ink-3); font-size: 11.5px; margin-right: 4px; }
+.g-qual {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.g-note { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-3); overflow-wrap: anywhere; }
+.g-meta { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+details.g-multi { border-bottom: 1px solid var(--line); }
+details.g-multi:last-child { border-bottom: 0; }
+details.g-multi > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+details.g-multi > summary::-webkit-details-marker { display: none; }
+.g-caret { display: inline-block; font-size: 9px; color: var(--ink-3); transition: transform .2s ease; margin-left: 3px; }
+details[open] > summary .g-caret { transform: rotate(180deg); }
+.g-raw { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 12px 106px; }
+.g-raw .chip { background: var(--surface-warm); }
+.empty-copy { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+
+/* 往期记录 */
+.hlist { display: flex; flex-direction: column; gap: 10px; }
+.hitem {
+  width: 100%;
+  display: block;
+  text-align: left;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-warm);
+  padding: 12px 13px;
+  transition: border-color .16s ease, background .16s ease;
+}
+.hitem:hover { border-color: var(--rose); background: var(--rose-tint); }
+.hrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hdate { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hdate small { font-size: 11px; font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+.hmeta { margin: 2px 0 8px; font-size: 11.5px; color: var(--ink-3); }
+.hmini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 7px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.mini i { font-style: normal; font-size: 10px; color: var(--ink-3); }
+.mini b { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mini.ok b { color: var(--green-deep); }
+.mini.fail b { color: var(--amber-deep); }
+.mini.active b { color: var(--rose-deep); }
+.mini.none b { color: var(--ink-3); font-weight: 500; }
+
+/* 口径说明 */
+.notes-panel { padding: 0; overflow: hidden; }
+.notes-panel > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.notes-panel > summary::-webkit-details-marker { display: none; }
+.notes-panel > summary .g-caret { font-size: 10px; }
+.notes-body { padding: 0 18px 16px; }
+.notes-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.65; color: var(--ink-2); }
+
+/* 悬浮球 */
+.fab {
+  position: fixed;
+  right: max(18px, calc((100vw - 720px) / 2 + 18px));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+  padding: 0 22px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  box-shadow: var(--shadow-float);
+  transition: transform .18s var(--ease-out), box-shadow .18s ease;
+}
+.fab:hover { transform: translateY(-2px); }
+.fab:active { transform: translateY(0) scale(.98); }
+.fab-plus {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .2);
+}
+:root[data-theme="dark"] .fab-plus { background: rgba(43, 20, 28, .14); }
+.fab-plus svg { width: 19px; height: 19px; }
+.fab-text { font-size: 14.5px; font-weight: 700; letter-spacing: .02em; }
+.fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid var(--rose);
+  opacity: 0;
+  animation: fab-pulse 2.8s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes fab-pulse {
+  0% { transform: scale(1); opacity: .5; }
+  70%, 100% { transform: scale(1.22); opacity: 0; }
+}
+
+/* 记胎动弹窗 */
+.rec-now {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  text-align: left;
+  box-shadow: 0 12px 26px -12px rgba(165, 47, 90, .55);
+  transition: transform .16s var(--ease-out), box-shadow .16s ease;
+}
+.rec-now:hover { transform: translateY(-1px); }
+.rec-now:active { transform: scale(.985); }
+.rec-now-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+}
+:root[data-theme="dark"] .rec-now-icon { background: rgba(43, 20, 28, .14); }
+.rec-now-icon svg { width: 28px; height: 28px; }
+.rec-now-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rec-now-text b { font-size: 16px; font-weight: 700; line-height: 1.35; }
+.rec-now-text small { font-size: 11.5px; color: var(--cta-sub); }
+.rec-now-arrow { width: 18px; height: 18px; flex: none; opacity: .72; }
+.or-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 10px;
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: .04em;
+}
+.or-row::before, .or-row::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.ago-row { display: flex; gap: 8px; }
+.ago-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-warm);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.ago-field:focus-within { border-color: var(--rose); box-shadow: 0 0 0 3px var(--rose-soft); }
+.ago-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.ago-field input::-webkit-outer-spin-button,
+.ago-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ago-field span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.quick-row { display: flex; gap: 6px; margin-top: 10px; }
+.quick-row button {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-warm);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color .16s ease, color .16s ease, background .16s ease;
+}
+.quick-row button:hover { border-color: var(--rose); color: var(--rose-deep); background: var(--rose-tint); }
+.sheet-mask.busy .rec-now,
+.sheet-mask.busy .btn,
+.sheet-mask.busy .quick-row button,
+.sheet-mask.busy .ago-field { opacity: .5; pointer-events: none; }
+.rec-check {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 12px auto 14px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green-deep);
+}
+.rec-check svg { width: 26px; height: 26px; }
+.rec-msg { margin: 0 0 4px; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.55; }
+.rec-sub { margin: 0 0 18px; text-align: center; font-size: 12px; color: var(--ink-3); }
+
+@media (max-width: 400px) {
+  .hero { padding: 18px 14px 14px; }
+  .hero-ring { width: 80px; height: 80px; }
+  .ring-label b { font-size: 18px; }
+  .slot-card { padding: 12px; }
+  .slot-count-wrap { width: 72px; }
+  .slot-count b { font-size: 25px; }
+  .g-row { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 8px; }
+  .g-raw { padding-left: 92px; }
+  .panel { padding: 16px 14px; }
+  .notes-panel { padding: 0; }
+}
+
+{% include "_widgets.css" %}
+</style>
+</head>
+<body>
+
+{% macro range_full(key, r) -%}
+{%- set parts = r.split('–') -%}
+{{- parts[0] }}:00–{{ '次日' if key == 'ev' else '' }}{{ parts[1] }}:00
+{%- endmacro %}
+
+{% macro group_row(g) %}
+{% if g.n == 1 %}
+<div class="g-row">
+  <span class="g-time">{{ g.label }}</span>
+  <div class="g-body">
+    <div class="g-title"><span class="g-slot">{{ g.slot_name }}</span>第 {{ g.index }} 次{% if g.is_qual %}<span class="g-qual">✓ 达标</span>{% endif %}</div>
+    {% if g['items'][0]['note'] %}<p class="g-note">{{ g['items'][0]['note'] }}</p>{% endif %}
+  </div>
+  <span class="g-meta">1 条</span>
+</div>
+{% else %}
+<details class="g-multi">
+  <summary class="g-row">
+    <span class="g-time">{{ g.label }}</span>
+    <div class="g-body">
+      <div class="g-title"><span class="g-slot">{{ g.slot_name }}</span>第 {{ g.index }} 次{% if g.is_qual %}<span class="g-qual">✓ 达标</span>{% endif %}</div>
+    </div>
+    <span class="g-meta">{{ g.n }} 条 · {{ g.minutes }} 分钟 <span class="g-caret" aria-hidden="true">▾</span></span>
+  </summary>
+  <div class="g-raw">
+    {% for it in g['items'] %}<span class="chip">{{ it.time }}{% if it.note %} · {{ it.note }}{% endif %}</span>{% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% if not authed %}
+
+<div class="login-wrap">
+  <section class="login-card panel" aria-labelledby="loginTitle">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="52" height="52" viewBox="0 0 52 52"><rect class="bm-bg" x="0" y="0" width="52" height="52" rx="18"/><rect x="14.5" y="21" width="5.5" height="12" rx="2.75"/><rect x="23.25" y="13.5" width="5.5" height="25" rx="2.75"/><rect x="32" y="18" width="5.5" height="17" rx="2.75"/></svg>
+    </span>
+    <h1 id="loginTitle">胎动记录</h1>
+    <p>请输入访问令牌，查看今天的记录与统计。</p>
+    <form method="post" action="/records/login">
+      <label for="loginKey">访问令牌</label>
+      <input id="loginKey" name="key" type="password" autocomplete="current-password" placeholder="粘贴 API 令牌" required autofocus>
+      <button type="submit" class="btn primary">查看记录</button>
+    </form>
+    {% if error %}<div class="form-err" role="alert">{{ error }}</div>{% endif %}
+    <p class="login-foot">令牌只保存在这台设备里，之后打开不用再输入。</p>
+  </section>
+</div>
+
+{% else %}
+
+<main class="app">
+  <header class="top">
+    <a class="brand" href="/records" aria-label="胎动记录 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34"><rect class="bm-bg" x="0" y="0" width="34" height="34" rx="12"/><rect x="9.5" y="14" width="3.6" height="8" rx="1.8"/><rect x="15.2" y="9" width="3.6" height="16" rx="1.8"/><rect x="20.9" y="12" width="3.6" height="11" rx="1.8"/></svg>
+      </span>
+      <span class="brand-name">胎动记录</span>
+    </a>
+    <div class="top-actions">
+      <a class="text-link" href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
+      <button type="button" class="icon-btn" id="dueSet" aria-label="设置" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="datebar" aria-labelledby="pageDate">
+    <div class="date-copy">
+      <p class="eyebrow">{{ sel_date_iso[:4] }}年{{ sel_date_iso[5:7]|int }}月 · {{ today_label.split(' ')[1] }}</p>
+      <h1 class="date-title" id="pageDate">{{ sel_date_iso[8:]|int }}日{% if is_today_selected %} <span class="today-tag">今天</span>{% endif %}</h1>
+    </div>
+    <div class="date-side">
+      {% if gest_label %}<button type="button" class="gest-chip" id="dueOpen" aria-label="{{ gest_label }}，点击打开设置">{{ gest_label }} <span class="caret" aria-hidden="true">▾</span></button>{% endif %}
+      <div class="date-nav">
+        <a class="round-btn" href="/records?date={{ prev_date }}" title="前一天" aria-label="前一天">‹</a>
+        <button type="button" class="cal-btn" id="calOpen" aria-label="选择日期">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+          月历
+        </button>
+        {% if next_date %}
+        <a class="round-btn" href="/records?date={{ next_date }}" title="后一天" aria-label="后一天">›</a>
+        {% else %}
+        <span class="round-btn is-disabled" title="已是今天" aria-hidden="true">›</span>
+        {% endif %}
+        {% if not is_today_selected %}<a class="back-today" href="/records">回到今天</a>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if error %}<div class="panel form-err" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="layout">
+    {% if today %}
+    <section class="hero panel" aria-labelledby="heroStatus">
+      <div class="hero-main">
+        <div class="hero-copy">
+          <p class="eyebrow">{{ '今日结论' if is_today_selected else '当日结论' }}</p>
+          <div class="status-line">
+            <span class="status-glyph sg-{{ today.status }}" aria-hidden="true">{% if today.status == 'normal' %}✓{% elif today.status == 'watching' %}◐{% elif today.status == 'fail' %}!{% else %}○{% endif %}</span>
+            <h2 class="hero-status" id="heroStatus">{{ today.status_label }}</h2>
+          </div>
+          <p class="hero-desc">{{ today.status_desc }}</p>
+        </div>
+        <div class="hero-ring" role="img" aria-label="三个时段中 {{ today.qual_slots }} 个已达标">
+          <svg viewBox="0 0 104 104" aria-hidden="true">
+            <circle cx="52" cy="52" r="42" class="ring-track"/>
+            {% for s in today.slot_list %}
+            {% set arc = 'arc-ok' if s.status == 'ok' else ('arc-fail' if s.status == 'fail' else ('arc-active' if s.status == 'counting' else 'arc-none')) %}
+            <circle cx="52" cy="52" r="42" class="ring-arc {{ arc }}" stroke-dasharray="80 184" transform="rotate({{ -90 + loop.index0 * 120 }} 52 52)"/>
+            {% endfor %}
+          </svg>
+          <div class="ring-label"><b>{{ today.qual_slots }}<span>/3</span></b><small>达标</small></div>
+        </div>
+      </div>
+      <div class="hero-metrics">
+        <div class="metric"><b>{{ today.effective }}</b><span>有效胎动</span></div>
+        <div class="metric"><b>{{ today.raw }}</b><span>原始记录</span></div>
+        <div class="metric"><b>{{ today.minutes }}</b><span>分钟</span></div>
+        <div class="metric"><b>{{ today.last_at.strftime('%H:%M') if today.last_at else '—' }}</b><span>最近一次</span></div>
+      </div>
+    </section>
+
+    <section class="slots-panel panel" aria-labelledby="slotsTitle">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">{{ '今日三段节律' if is_today_selected else '当日三段节律' }}</p>
+          <h2 class="panel-title" id="slotsTitle">上午、下午、晚上</h2>
+        </div>
+        <span class="soft-note">每段从第一次起数<br>1 小时内满 3 次达标</span>
+      </div>
+      <ol class="slot-list">
+        {% for s in today.slot_list %}
+        {% set is_current = is_today_selected and s.status in ['counting', 'waiting'] %}
+        <li class="slot-card is-{{ s.status }}{% if is_current %} is-current{% endif %}">
+          <div class="slot-top">
+            <div class="slot-id">
+              <span class="slot-dot" aria-hidden="true"></span>
+              <h3>{{ s.name }}</h3>
+              <span class="slot-range" data-range="{{ s.key }}">{{ range_full(s.key, s.range) }}</span>
+              {% if is_current %}<span class="now-tag">当前</span>{% endif %}
+            </div>
+            <span class="pill pill-{{ 'ok' if s.status == 'ok' else ('fail' if s.status == 'fail' else ('active' if s.status == 'counting' else 'none')) }}">
+              {% if s.status == 'ok' %}✓ {{ s.status_label }}{% elif s.status == 'counting' %}<i class="pill-dot" aria-hidden="true"></i>{{ s.status_label }}{% elif s.status == 'fail' %}◐ {{ s.status_label }}{% else %}○ {{ s.status_label }}{% endif %}
+            </span>
+          </div>
+          <div class="slot-body">
+            <div class="slot-count-wrap">
+              <div class="slot-count">{% if s.count %}<b>{{ s.count }}</b><span>次有效</span>{% else %}<b>—</b>{% endif %}</div>
+              <div class="tri" role="img" aria-label="有效 {{ s.count }} 次">
+                {% for i in range(3) %}<i class="{% if i < s.count %}on{% endif %}"></i>{% endfor %}
+              </div>
+            </div>
+            <div class="slot-info">
+              <p class="slot-sub">{{ s.sub }}</p>
+              {% if s.chips %}
+              <div class="chips">
+                {% for c in s.chips %}<span class="chip">{{ c.label }}{% if c.n > 1 %} · {{ c.n }} 条{% endif %}</span>{% endfor %}
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    <section class="week-panel panel" aria-labelledby="weekTitle">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">趋势</p>
+          <h2 class="panel-title" id="weekTitle">近 7 天</h2>
+        </div>
+        <span class="soft-note">柱高＝有效次数</span>
+      </div>
+      <div class="week-chart" role="img" aria-label="近 7 天有效胎动次数：{% for c in chart %}{{ c.weekday }} {{ c.count }} 次{% if not loop.last %}，{% endif %}{% endfor %}">
+        {% for c in chart %}
+        <div class="wcol{% if c.is_selected %} is-today{% endif %}{% if not c.count %} is-zero{% endif %}">
+          <span class="wnum">{{ c.count if c.count else '–' }}</span>
+          <div class="wtrack"><div class="wbar" style="--h: {{ (c.count / peak * 100) | round(0, 'floor') | int }}"></div></div>
+          <span class="wday">{{ c.weekday }}</span>
+          <span class="wdate">{{ c.label }}</span>
+          <span class="wcells" aria-hidden="true">
+            {% for cell in c.cells %}<i class="{{ 'ok' if cell == 'ok' else ('fail' if cell == 'bad' else ('active' if cell == 'active' else 'none')) }}"></i>{% endfor %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="week-legend">
+        <span><i class="lg ok"></i>达标</span>
+        <span><i class="lg fail"></i>未满 3 次</span>
+        <span><i class="lg active"></i>计数中</span>
+        <span><i class="lg none"></i>未记录</span>
+      </div>
+    </section>
+
+    {% if today and has_today_data %}
+    <section class="details-panel panel" aria-labelledby="detailsTitle">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">核对</p>
+          <h2 class="panel-title" id="detailsTitle">{{ '今天的归并明细' if is_today_selected else '当天的归并明细' }}</h2>
+        </div>
+        <span class="soft-note">相邻 ≤5 分钟算同一次<br>有效 {{ today.effective }} 次 / 原始 {{ today.raw }} 条</span>
+      </div>
+      <div class="groups">
+        {% for g in today.groups %}{{ group_row(g) }}{% endfor %}
+      </div>
+    </section>
+    {% elif today %}
+    <section class="details-panel panel">
+      <p class="empty-copy">{% if is_today_selected %}今天还没有记录。宝宝动的时候，点右下角「记胎动」就行。{% else %}这天没有记录。{% endif %}</p>
+    </section>
+    {% endif %}
+
+    {% if history %}
+    <section class="history-panel panel" aria-labelledby="historyTitle">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">回看</p>
+          <h2 class="panel-title" id="historyTitle">往期记录</h2>
+        </div>
+        <a class="text-link small" href="/records/raw?date={{ sel_date_iso }}">全部原始数据 →</a>
+      </div>
+      <div class="hlist">
+        {% for day in history %}
+        <a class="hitem" href="/records?date={{ day.date_iso }}" title="查看 {{ day.label }}">
+          <div class="hrow">
+            <span class="hdate">{{ day.label }} <small>{{ day.weekday }}</small></span>
+            <span class="pill pill-{{ 'ok' if day.status == 'normal' else ('fail' if day.status == 'fail' else ('active' if day.status == 'watching' else 'none')) }}">{{ '✓' if day.status == 'normal' else ('◐' if day.status == 'fail' else ('●' if day.status == 'watching' else '○')) }} {{ day.status_label }}</span>
+          </div>
+          <p class="hmeta">有效 {{ day.effective }} 次 · 原始 {{ day.raw }} 条 · {{ day.minutes }} 分钟</p>
+          <div class="hmini">
+            {% for s in day.slot_list %}
+            <span class="mini {{ 'ok' if s.status == 'ok' else ('fail' if s.status == 'fail' else ('active' if s.status == 'counting' else 'none')) }}"><i>{{ s.name }}</i><b>{% if s.count %}{{ s.count }} 次{% else %}—{% endif %}</b></span>
+            {% endfor %}
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <details class="notes-panel panel">
+      <summary>
+        <span>计数口径说明</span>
+        <span class="g-caret" aria-hidden="true">▾</span>
+      </summary>
+      <div class="notes-body">
+        <ul>
+          <li>相邻两次胎动间隔 ≤5 分钟算同一串（同一次）；超过 5 分钟才算下一次。</li>
+          <li>时段：上午 {{ slot_ranges.am }}、下午 {{ slot_ranges.pm }}、晚上 {{ slot_ranges.ev }}（次日）；{{ day_start_hhmm }} 之前的记录归入前一天晚上。可在「设置」里调整三个起始时间。</li>
+          <li>从任意一场胎动起算 1 小时（滑动窗口），1 小时内累计满 3 次算达标；不满 3 次则从后面的胎动重新起算；达标后仍有胎动只计入次数。</li>
+          <li>一天三个时段中至少 1–2 个时段达标，属于正常胎动（段涛医生口径，仅供参考，不能替代产检）。</li>
+          <li>「动了多少分钟」按每一串从第一下到最后一下的时长累加，单独一下按 1 分钟计。</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</main>
+
+<button type="button" class="fab" id="recOpen" aria-label="记胎动" aria-haspopup="dialog">
+  <span class="fab-plus" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </span>
+  <span class="fab-text">记胎动</span>
+</button>
+
+<div class="sheet-mask" id="recModal" hidden>
+  <div class="sheet sheet-record" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <p class="eyebrow">快速记录</p>
+        <h2 id="recTitle">记一次胎动</h2>
+      </div>
+      <button type="button" class="icon-btn sheet-close" id="recClose" data-close aria-label="关闭">×</button>
+    </div>
+
+    <div id="recForm">
+      <button type="button" class="rec-now" id="recNow">
+        <span class="rec-now-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="6.4" stroke-width="1.5" opacity=".6"/><circle cx="12" cy="12" r="10" stroke-width="1.1" opacity=".32"/></svg>
+        </span>
+        <span class="rec-now-text"><b>此刻动了一下</b><small>记录当前时间</small></span>
+        <svg class="rec-now-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+
+      <div class="or-row"><span>或补记几分钟前</span></div>
+
+      <div class="ago-row">
+        <label class="ago-field">
+          <input type="number" id="recMinutes" min="1" max="1440" value="5" inputmode="numeric" aria-label="几分钟前">
+          <span>分钟前</span>
+        </label>
+        <button type="button" class="btn ghost-rose" id="recAgoBtn">记录</button>
+      </div>
+
+      <div class="quick-row" role="group" aria-label="快捷补记">
+        <button type="button" data-min="1">1 分钟前</button>
+        <button type="button" data-min="3">3 分钟前</button>
+        <button type="button" data-min="5">5 分钟前</button>
+        <button type="button" data-min="10">10 分钟前</button>
+      </div>
+
+      <p class="form-err" id="recErr" role="alert"></p>
+    </div>
+
+    <div id="recResult" hidden>
+      <div class="rec-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+      </div>
+      <p class="rec-msg" id="recMsg"></p>
+      <p class="rec-sub" id="recSub"></p>
+      <button type="button" class="btn primary block" id="recDone">好了，查看今天</button>
+    </div>
+  </div>
+</div>
+
+{% include "_widgets.html" %}
+
+<script>
+(function () {
+  var mask = document.getElementById('recModal');
+  if (!mask) return;
+  var openBtn = document.getElementById('recOpen');
+  var form = document.getElementById('recForm');
+  var result = document.getElementById('recResult');
+  var msgEl = document.getElementById('recMsg');
+  var subEl = document.getElementById('recSub');
+  var errEl = document.getElementById('recErr');
+  var minutesEl = document.getElementById('recMinutes');
+  var doneBtn = document.getElementById('recDone');
+  var busy = false;
+  var changed = false;
+
+  function reset() {
+    form.hidden = false;
+    result.hidden = true;
+    errEl.textContent = '';
+    minutesEl.value = 5;
+    busy = false;
+    mask.classList.remove('busy');
+  }
+  function open(e) {
+    if (e) e.preventDefault();
+    reset();
+    FetalUI.openSheet(mask, openBtn);
+  }
+  function submit(minutes) {
+    if (busy) return;
+    busy = true;
+    mask.classList.add('busy');
+    errEl.textContent = '';
+    var url = '/api/movement/add';
+    if (minutes !== null) url += '?minutes_ago=' + encodeURIComponent(minutes);
+    fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        return r.json().catch(function () {
+          return { ok: false, error: '服务返回异常（HTTP ' + r.status + '）' };
+        });
+      })
+      .then(function (d) {
+        busy = false;
+        mask.classList.remove('busy');
+        if (!d.ok) {
+          errEl.textContent = d.error || '记录失败，请重试';
+          return;
+        }
+        changed = true;
+        msgEl.textContent = d.message || '已记录';
+        subEl.textContent = '记录时间 ' + (d.moved_at || '').slice(5);
+        form.hidden = true;
+        result.hidden = false;
+        doneBtn.focus();
+      })
+      .catch(function () {
+        busy = false;
+        mask.classList.remove('busy');
+        errEl.textContent = '网络不通，未记录成功，请重试';
+      });
+  }
+
+  openBtn.addEventListener('click', open);
+  doneBtn.addEventListener('click', function () { FetalUI.closeSheet(); });
+  mask.addEventListener('fetal:sheetclose', function () {
+    if (changed) location.reload();
+  });
+  document.getElementById('recNow').addEventListener('click', function () { submit(null); });
+  document.getElementById('recAgoBtn').addEventListener('click', function () {
+    var n = Number(minutesEl.value);
+    if (!(n >= 1 && n <= 1440) || Math.floor(n) !== n) {
+      errEl.textContent = '请输入 1–1440 的整数分钟';
+      minutesEl.focus();
+      return;
+    }
+    submit(n);
+  });
+  minutesEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('recAgoBtn').click(); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.quick-row button'), function (b) {
+    b.addEventListener('click', function () { submit(Number(b.getAttribute('data-min'))); });
+  });
+
+  if (location.hash === '#record') {
+    open();
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+</script>
+
+{% endif %}
+
+</body>
+</html>

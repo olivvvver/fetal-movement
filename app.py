@@ -3,9 +3,10 @@
 用于接收 iPhone 快捷指令发来的胎动时间并写入 MySQL (fetal_movement.movement_log)
 
 认证：请求头 X-Api-Key，或 ?key= 查询参数
-页面：/records 汇总页（段涛口径统计），/records/raw 原始数据页（首次需输入令牌，之后走 cookie）
+页面：/ 或 /records 汇总页（段涛口径统计），/records/raw 原始数据页（首次需输入令牌，之后走 cookie）
 """
 import os
+import json
 import math
 import datetime
 from flask import (
@@ -27,17 +28,17 @@ TZ_CN = datetime.timezone(datetime.timedelta(hours=8))
 WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 
 # 段涛口径参数
-COUNT_DAY_START_HOUR = 5        # 计数日从 05:00 开始；00:00-04:59 归前一天晚上
 MERGE_GAP_SECONDS = 300         # 相邻两次间隔 <=5 分钟算同一串（同一次）
 SESSION_LIMIT_MINUTES = 60      # 每个时段从第一次胎动起算 1 小时
 PASS_COUNT = 3                  # 1 小时内满 3 次达标
-SLOTS = (
-    ("am", "上午", "05–12"),
-    ("pm", "下午", "12–18"),
-    ("ev", "晚上", "18–05"),
-)
 
-OPEN_PATHS = {"/health", "/records", "/records/login", "/records/raw"}
+# 早中晚时段设置：三个起始整点可调；上午起点同时是计数日起点（此前记录归前一天晚上）
+SLOT_STARTS_KEY = "slot_starts"
+SLOT_KEYS = ("am", "pm", "ev")
+SLOT_NAMES = {"am": "上午", "pm": "下午", "ev": "晚上"}
+DEFAULT_SLOT_HOURS = {"am": 5, "pm": 12, "ev": 18}
+
+OPEN_PATHS = {"/", "/health", "/records", "/records/login", "/records/raw"}
 
 
 def get_conn():
@@ -84,6 +85,71 @@ def save_setting(key, value):
                 )
     finally:
         conn.close()
+
+
+def default_slot_hours():
+    """默认时段起点：上午 05 / 下午 12 / 晚上 18（段涛口径默认划分）。"""
+    return dict(DEFAULT_SLOT_HOURS)
+
+
+def valid_slot_hours(d):
+    """校验三个值为 0–23 整数且 上午 < 下午 < 晚上；合法返回新 dict，否则 None。"""
+    if not isinstance(d, dict):
+        return None
+    vals = {}
+    for k in SLOT_KEYS:
+        v = d.get(k)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 23:
+            return None
+        vals[k] = v
+    if not (vals["am"] < vals["pm"] < vals["ev"]):
+        return None
+    return vals
+
+
+def parse_slot_hours(raw):
+    """解析设置里保存的时段 JSON；缺省或非法返回 None。"""
+    if not raw:
+        return None
+    try:
+        return valid_slot_hours(json.loads(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def get_slot_hours():
+    """读取时段设置；未设置或异常时回退默认值 05 / 12 / 18。"""
+    return parse_slot_hours(get_setting(SLOT_STARTS_KEY)) or default_slot_hours()
+
+
+def parse_hour_value(raw):
+    """解析表单/接口里的整点小时（0–23）；非法返回 None。"""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    s = str(raw).strip()
+    if not s.isdigit():
+        return None
+    n = int(s)
+    return n if 0 <= n <= 23 else None
+
+
+def make_slot_defs(hours):
+    """按时段设置生成 (key, 名称, 范围文案) 列表。"""
+    am, pm, ev = hours["am"], hours["pm"], hours["ev"]
+    return (
+        ("am", "上午", f"{am:02d}–{pm:02d}"),
+        ("pm", "下午", f"{pm:02d}–{ev:02d}"),
+        ("ev", "晚上", f"{ev:02d}–{am:02d}"),
+    )
+
+
+def slot_view(hours):
+    """模板用的时段展示上下文：时点数、范围文案、计数日起点。"""
+    return {
+        "slot_hours": dict(hours),
+        "slot_ranges": {k: r for k, _, r in make_slot_defs(hours)},
+        "day_start_hhmm": f"{hours['am']:02d}:00",
+    }
 
 
 def parse_iso_date(raw):
@@ -177,30 +243,35 @@ def now_cn():
     return datetime.datetime.now(TZ_CN).replace(tzinfo=None)
 
 
-def count_date(dt):
-    """计数日：05:00 之前算前一天。"""
-    return (dt - datetime.timedelta(hours=COUNT_DAY_START_HOUR)).date()
+def count_date(dt, hours):
+    """计数日：从上午起点算起，起点之前的记录归前一天晚上。"""
+    return (dt - datetime.timedelta(hours=hours["am"])).date()
 
 
-def slot_key(dt):
-    h = dt.hour
-    if 5 <= h < 12:
+def slot_key(dt, hours):
+    """按设置的三个起点判断 dt 所属时段（相对上午起点取模 24 小时后落在哪一段）。"""
+    am, pm, ev = hours["am"], hours["pm"], hours["ev"]
+    rel_min = ((dt.hour * 60 + dt.minute) - am * 60) % 1440
+    if rel_min < (pm - am) * 60:
         return "am"
-    if 12 <= h < 18:
+    if rel_min < (ev - am) * 60:
         return "pm"
     return "ev"
 
 
-def slot_bounds(day):
+def slot_bounds(day, hours):
+    """某天三个时段的起止时间；晚上跨午夜到次日 am 起点。"""
     base = datetime.datetime.combine(day, datetime.time(0, 0))
+    am, pm, ev = hours["am"], hours["pm"], hours["ev"]
+    t = datetime.timedelta
     return {
-        "am": (base + datetime.timedelta(hours=5), base + datetime.timedelta(hours=12)),
-        "pm": (base + datetime.timedelta(hours=12), base + datetime.timedelta(hours=18)),
-        "ev": (base + datetime.timedelta(hours=18), base + datetime.timedelta(hours=29)),
+        "am": (base + t(hours=am), base + t(hours=pm)),
+        "pm": (base + t(hours=pm), base + t(hours=ev)),
+        "ev": (base + t(hours=ev), base + t(hours=24 + am)),
     }
 
 
-def merge_clusters(rows):
+def merge_clusters(rows, hours):
     """按时间排序的原始记录 -> 归并后的有效胎动串。
 
     相邻两条间隔 >5 分钟开启新的一串；跨时段的连续动作整体归入起点所在时段。
@@ -216,8 +287,8 @@ def merge_clusters(rows):
                 "start": r["moved_at"], "last": r["moved_at"], "items": [r],
             })
     for c in clusters:
-        c["day"] = count_date(c["start"])
-        c["slot"] = slot_key(c["start"])
+        c["day"] = count_date(c["start"], hours)
+        c["slot"] = slot_key(c["start"], hours)
         c["n"] = len(c["items"])
         # 这一串动了多少分钟：第一下到最后一下，向上取整，单独一下算 1 分钟
         span = (c["last"] - c["start"]).total_seconds()
@@ -232,37 +303,68 @@ def cluster_time_label(c):
     return prefix + (s if s == e else f"{s}–{e}")
 
 
+def find_qual_window(cl):
+    """滑动窗口：找出最早的达标窗口。
+
+    从时段内任意一串起算 SESSION_LIMIT_MINUTES 分钟，窗口内累计满
+    PASS_COUNT 串即达标；取最早满足条件的起算串，对应「提前满 3 次即可停止」。
+    返回 (qual_index, qual_at, win_start, win_end, win_count)；未达标返回 None。
+    """
+    n = len(cl)
+    if n < PASS_COUNT:
+        return None
+    span = datetime.timedelta(minutes=SESSION_LIMIT_MINUTES)
+    for i in range(n - PASS_COUNT + 1):
+        win_start = cl[i]["start"]
+        win_end = win_start + span
+        q = i + PASS_COUNT - 1          # 窗口内第 PASS_COUNT 串，即达成达标的那一次
+        if cl[q]["start"] <= win_end:
+            win_count = sum(1 for c in cl[i:] if c["start"] <= win_end)
+            return q, cl[q]["start"], win_start, win_end, win_count
+    return None
+
+
+def last_window(cl):
+    """未达标时，包含最后一串的最长计数窗口（起点最早的 1 小时窗）。
+
+    返回 (win_start, win_end, win_count)。
+    """
+    span = datetime.timedelta(minutes=SESSION_LIMIT_MINUTES)
+    j = len(cl) - 1
+    last = cl[-1]["start"]
+    while j > 0 and last - cl[j - 1]["start"] <= span:
+        j -= 1
+    win_start = cl[j]["start"]
+    return win_start, win_start + span, len(cl) - j
+
+
 def build_slot(day, key, name, rng, cl, bounds, now):
     slot_start, slot_end = bounds
     count = len(cl)
     raw = sum(c["n"] for c in cl)
     minutes = sum(c["minutes"] for c in cl)
-    qual_index = None
-    qual_at = None
-    window_end = None
-    inwin = 0
-    if count:
-        window_end = cl[0]["start"] + datetime.timedelta(minutes=SESSION_LIMIT_MINUTES)
-        if count >= PASS_COUNT and cl[PASS_COUNT - 1]["start"] <= window_end:
-            qual_index = PASS_COUNT - 1
-            qual_at = cl[PASS_COUNT - 1]["start"]
-        inwin = sum(1 for c in cl if c["start"] <= window_end)
+    qual = find_qual_window(cl)
+    qual_index = qual_at = None
+    need = None
+    if qual is not None:
+        qual_index, qual_at, win_start, win_end, win_count = qual
+    elif count:
+        win_start, win_end, win_count = last_window(cl)
+    else:
+        win_start = win_end = win_count = None
 
     if count:
-        start = cl[0]["start"]
-        if qual_index is not None:
+        if qual is not None:
             status, label = "ok", "达标"
-            sub = f"{start:%H:%M} 起数 · 第 3 次在 {qual_at:%H:%M}"
-        elif now < window_end:
+            sub = f"{win_start:%H:%M} 起数 · 第 {PASS_COUNT} 次在 {qual_at:%H:%M}"
+        elif now < win_end:
             status, label = "counting", "计数中"
-            remain = max(1, int(math.ceil((window_end - now).total_seconds() / 60.0)))
-            sub = f"{start:%H:%M} 起数 · 还差 {max(1, PASS_COUNT - count)} 次 · 剩 {remain} 分钟"
+            need = max(1, PASS_COUNT - win_count)
+            remain = max(1, int(math.ceil((win_end - now).total_seconds() / 60.0)))
+            sub = f"{win_start:%H:%M} 起数 · 还差 {need} 次 · 剩 {remain} 分钟"
         else:
             status, label = "fail", "未满 3 次"
-            extra = count - inwin
-            sub = f"{start:%H:%M} 起数 · 1 小时内 {inwin} 次"
-            if extra > 0:
-                sub += f"，之后又动 {extra} 次"
+            sub = f"{win_start:%H:%M} 起 1 小时内 {win_count} 次，窗口已过"
     else:
         if now < slot_start:
             status, label, sub = "future", "未到时间", "还没到时间"
@@ -275,7 +377,8 @@ def build_slot(day, key, name, rng, cl, bounds, now):
         "key": key, "name": name, "range": rng,
         "clusters": cl, "count": count, "raw": raw, "minutes": minutes,
         "status": status, "status_label": label, "sub": sub,
-        "qual_index": qual_index, "qual_at": qual_at,
+        "qual_index": qual_index, "qual_at": qual_at, "need": need,
+        "win_start": win_start, "win_end": win_end, "win_count": win_count,
         "chips": [{"label": cluster_time_label(c), "n": c["n"]} for c in cl],
     }
 
@@ -302,10 +405,10 @@ def cluster_view(c, slot, index):
     }
 
 
-def build_day(day, day_clusters, now):
-    bounds = slot_bounds(day)
+def build_day(day, day_clusters, now, hours):
+    bounds = slot_bounds(day, hours)
     slot_list = []
-    for key, name, rng in SLOTS:
+    for key, name, rng in make_slot_defs(hours):
         cl = day_clusters.get(key, [])
         slot_list.append(build_slot(day, key, name, rng, cl, bounds[key], now))
     slots = {s["key"]: s for s in slot_list}
@@ -363,11 +466,12 @@ def build_day(day, day_clusters, now):
     }
 
 
-def analyze(rows, now=None):
+def analyze(rows, now=None, hours=None):
     """rows 必须按 moved_at, id 升序。返回全量统计结构。"""
     now = now or now_cn()
-    today_d = count_date(now)
-    clusters = merge_clusters(rows)
+    hours = hours or get_slot_hours()
+    today_d = count_date(now, hours)
+    clusters = merge_clusters(rows, hours)
 
     day_clusters = {}
     for c in clusters:
@@ -375,7 +479,7 @@ def analyze(rows, now=None):
 
     days = {}
     for d in set(day_clusters.keys()) | {today_d}:
-        days[d] = build_day(d, day_clusters.get(d, {}), now)
+        days[d] = build_day(d, day_clusters.get(d, {}), now, hours)
 
     return {
         "now": now,
@@ -434,6 +538,7 @@ def insert_record(moved_at_raw, note, minutes_ago_raw=None):
             note = note[:255]
 
     ip = get_client_ip()
+    hours = get_slot_hours()
 
     conn = get_conn()
     try:
@@ -455,7 +560,7 @@ def insert_record(moved_at_raw, note, minutes_ago_raw=None):
             moved_at = cur.fetchone()["moved_at"]
 
         rows = fetch_rows(conn)
-        an = analyze(rows)
+        an = analyze(rows, hours=hours)
 
         # 定位刚插入的这条属于哪一串、本时段第几次
         target = None
@@ -467,7 +572,7 @@ def insert_record(moved_at_raw, note, minutes_ago_raw=None):
             if target:
                 break
 
-        day_obj = an["days"].get(count_date(moved_at))
+        day_obj = an["days"].get(count_date(moved_at, hours))
         if target is None or day_obj is None:
             return jsonify(
                 ok=True, id=new_id, moved_at=moved_at.strftime("%Y-%m-%d %H:%M:%S"),
@@ -484,8 +589,8 @@ def insert_record(moved_at_raw, note, minutes_ago_raw=None):
                 suffix = "，已达标"
             else:
                 suffix = "，本时段已达标"
-        elif idx < PASS_COUNT:
-            suffix = f"（还差 {PASS_COUNT - idx} 次达标）"
+        elif slot["status"] == "counting":
+            suffix = f"（还差 {slot['need']} 次达标）"
         else:
             suffix = "（1 小时计数窗口已过）"
 
@@ -518,22 +623,6 @@ def health():
         return jsonify(ok=True, db="up")
     except Exception as e:
         return jsonify(ok=False, db="down", error=str(e)), 500
-
-
-@app.get("/")
-def index():
-    return jsonify(
-        ok=True,
-        service="fetal-movement-api",
-        endpoints=[
-            "GET  /api/movement/add?note=xxx&at=2026-12-14 19:45:00&minutes_ago=5",
-            "POST /api/movement  {moved_at, note, minutes_ago}",
-            "GET  /api/movement/today",
-            "GET  /api/movement/recent?n=10",
-            "GET  /records      汇总页（段涛口径：5 分钟归并 / 三个时段 / 1 小时内满 3 次达标）",
-            "GET  /records/raw  原始数据页（全部原始记录 + 今天/累计 下数与分钟数）",
-        ],
-    )
 
 
 @app.post("/api/movement")
@@ -615,27 +704,76 @@ def recent():
 
 @app.route("/api/settings", methods=["GET", "POST"])
 def api_settings():
-    """读取 / 保存应用设置：目前只有预产期 due_date（POST 空字符串表示清除）。"""
+    """读取 / 保存应用设置：预产期 due_date + 早中晚三个起始整点（slot_am / slot_pm / slot_ev）。"""
     if request.method == "GET":
         due = get_due_date()
-        return jsonify(ok=True, due_date=due.strftime("%Y-%m-%d") if due else None)
+        hours = get_slot_hours()
+        return jsonify(
+            ok=True,
+            due_date=due.strftime("%Y-%m-%d") if due else None,
+            slot_hours=hours,
+            slot_ranges={k: r for k, _, r in make_slot_defs(hours)},
+        )
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = request.form
-    raw = str(data.get("due_date") or "").strip()
-    if raw == "":
+
+    has_due = "due_date" in data
+    has_slots = any(k in data for k in ("slot_am", "slot_pm", "slot_ev"))
+    if not has_due and not has_slots:
+        return jsonify(ok=False, error="没有可保存的设置项"), 400
+
+    # 先全部校验，再一起落库，避免只保存一半
+    due_action = None
+    if has_due:
+        raw = str(data.get("due_date") or "").strip()
+        if raw == "":
+            due_action = "clear"
+        else:
+            d = parse_iso_date(raw)
+            if d is None:
+                return jsonify(ok=False, error="预产期格式应为 YYYY-MM-DD"), 400
+            due_action = d
+
+    slot_values = None
+    if has_slots:
+        am = parse_hour_value(data.get("slot_am"))
+        pm = parse_hour_value(data.get("slot_pm"))
+        ev = parse_hour_value(data.get("slot_ev"))
+        if am is None or pm is None or ev is None:
+            return jsonify(ok=False, error="时段必须是 0–23 的整点（如 5 表示 05:00）"), 400
+        if am >= pm:
+            return jsonify(ok=False, error="下午开始时间必须晚于上午开始时间"), 400
+        if pm >= ev:
+            return jsonify(ok=False, error="晚上开始时间必须晚于下午开始时间"), 400
+        slot_values = {"am": am, "pm": pm, "ev": ev}
+
+    if due_action == "clear":
         save_setting(DUE_KEY, None)
-        return jsonify(ok=True, due_date=None, message="已清除预产期")
-    d = parse_iso_date(raw)
-    if d is None:
-        return jsonify(ok=False, error="预产期格式应为 YYYY-MM-DD"), 400
-    save_setting(DUE_KEY, d.strftime("%Y-%m-%d"))
-    gest = gestation(count_date(now_cn()), d)
+    elif due_action is not None:
+        save_setting(DUE_KEY, due_action.strftime("%Y-%m-%d"))
+    if slot_values is not None:
+        save_setting(SLOT_STARTS_KEY, json.dumps(slot_values))
+
+    hours = slot_values or get_slot_hours()
+    due = get_due_date()
+    gest = gestation(count_date(now_cn(), hours), due)
+    if slot_values is not None and due_action is not None:
+        msg = "已保存预产期和时间段"
+    elif slot_values is not None:
+        msg = "已保存时间段"
+    elif due_action == "clear":
+        msg = "已清除预产期"
+    else:
+        msg = "已保存预产期"
     return jsonify(
         ok=True,
-        due_date=d.strftime("%Y-%m-%d"),
+        due_date=due.strftime("%Y-%m-%d") if due else None,
         gest_today=gest["chip_text"] if gest else None,
-        message="已保存预产期",
+        slot_hours=hours,
+        slot_ranges={k: r for k, _, r in make_slot_defs(hours)},
+        message=msg,
     )
 
 
@@ -643,7 +781,8 @@ def api_settings():
 def api_calendar():
     """月历数据：某月每日三时段达标状态（三格）+ 孕周 + 可选/可翻月范围。"""
     now = now_cn()
-    today_d = count_date(now)
+    hours = get_slot_hours()
+    today_d = count_date(now, hours)
     try:
         view = datetime.datetime.strptime(
             (request.args.get("month") or "").strip(), "%Y-%m"
@@ -652,7 +791,7 @@ def api_calendar():
         view = today_d.replace(day=1)
 
     rows = fetch_rows()
-    an = analyze(rows, now)
+    an = analyze(rows, now, hours)
     due = get_due_date()
     first_d = min([an["clusters"][0]["day"]] + [today_d]) if an["clusters"] else today_d
     lo, hi = calendar_bounds(today_d, first_d, due)
@@ -671,7 +810,7 @@ def api_calendar():
     days = []
     d = view
     while d < next_m:
-        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now)
+        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now, hours)
         gest = gestation(d, due)
         days.append({
             "date": d.strftime("%Y-%m-%d"),
@@ -701,16 +840,19 @@ def api_calendar():
 # ---------------------------------------------------------------------------
 
 def _cell_state(status):
+    """月历/周图三格状态：达标 ok、未满 bad、计数中 active、其余 rest。"""
     if status == "ok":
         return "ok"
     if status == "fail":
         return "bad"
+    if status == "counting":
+        return "active"
     return "rest"
 
 
-def selected_day_from_request(now):
+def selected_day_from_request(now, hours):
     """解析 ?date=YYYY-MM-DD；缺省或非法返回 None，晚于今天则收敛到今天。"""
-    today_d = count_date(now)
+    today_d = count_date(now, hours)
     raw = (request.args.get("date") or "").strip()
     if not raw:
         return None
@@ -725,18 +867,19 @@ def selected_day_from_request(now):
 
 def build_page_context(selected_d=None):
     now = now_cn()
-    today_d = count_date(now)
+    hours = get_slot_hours()
+    today_d = count_date(now, hours)
     rows = fetch_rows()
-    an = analyze(rows, now)
+    an = analyze(rows, now, hours)
     sel_d = selected_d or today_d
     today_day = an["days"].get(sel_d) or build_day(
-        sel_d, an["day_clusters"].get(sel_d, {}), now
+        sel_d, an["day_clusters"].get(sel_d, {}), now, hours
     )
 
     chart = []
     for i in range(6, -1, -1):
         d = sel_d - datetime.timedelta(days=i)
-        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now)
+        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now, hours)
         chart.append({
             "label": d.strftime("%m-%d"),
             "weekday": WEEKDAYS[d.weekday()],
@@ -760,6 +903,7 @@ def build_page_context(selected_d=None):
     gest = gestation(sel_d, due)
 
     return {
+        **slot_view(hours),
         "authed": True,
         "today_label": f"{sel_d.month}月{sel_d.day}日 {WEEKDAYS[sel_d.weekday()]}",
         "gest_label": gest["chip_text"] if gest else None,
@@ -786,14 +930,15 @@ def build_page_context(selected_d=None):
 
 def build_raw_context(selected_d=None):
     now = now_cn()
-    today_d = count_date(now)
+    hours = get_slot_hours()
+    today_d = count_date(now, hours)
     rows = fetch_rows()
-    an = analyze(rows, now)
+    an = analyze(rows, now, hours)
     sel_d = selected_d or today_d
     filtered = selected_d is not None
 
     groups_by_day = {}
-    slot_names = {k: name for k, name, _ in SLOTS}
+    slot_names = {k: name for k, name, _ in make_slot_defs(hours)}
     for c in an["clusters"]:
         for it in c["items"]:
             prefix = "次日 " if it["moved_at"].date() != c["day"] else ""
@@ -808,7 +953,7 @@ def build_raw_context(selected_d=None):
     for d in day_keys:
         if d not in groups_by_day:
             continue
-        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now)
+        day = an["days"].get(d) or build_day(d, an["day_clusters"].get(d, {}), now, hours)
         items = list(reversed(groups_by_day.get(d, [])))
         raw_days.append({
             "date_iso": d.strftime("%Y-%m-%d"),
@@ -821,7 +966,7 @@ def build_raw_context(selected_d=None):
         })
 
     sel_day = an["days"].get(sel_d) or build_day(
-        sel_d, an["day_clusters"].get(sel_d, {}), now
+        sel_d, an["day_clusters"].get(sel_d, {}), now, hours
     )
     first_d = min([an["clusters"][0]["day"]] + [today_d]) if an["clusters"] else today_d
 
@@ -829,6 +974,7 @@ def build_raw_context(selected_d=None):
     gest = gestation(sel_d, due)
 
     return {
+        **slot_view(hours),
         "authed": True,
         "today_label": f"{sel_d.month}月{sel_d.day}日 {WEEKDAYS[sel_d.weekday()]}",
         "gest_label": gest["chip_text"] if gest else None,
@@ -859,6 +1005,7 @@ def _set_cookie(resp):
     return resp
 
 
+@app.get("/")
 @app.get("/records")
 def records():
     cookie_key = request.cookies.get("fk") or ""
@@ -866,22 +1013,24 @@ def records():
     if cookie_key != API_KEY:
         if query_key == API_KEY:
             date_q = request.args.get("date")
-            target = "/records" + (f"?date={date_q}" if date_q else "")
+            target = request.path + (f"?date={date_q}" if date_q else "")
             return _set_cookie(make_response(redirect(target)))
-        return render_template("records.html", authed=False, error=None), 401
+        return render_template("index.html", authed=False, error=None), 401
     try:
-        sel = selected_day_from_request(now_cn())
+        hours = get_slot_hours()
+        sel = selected_day_from_request(now_cn(), hours)
         ctx = build_page_context(sel)
     except Exception as e:
         return render_template(
-            "records.html", authed=True, error=str(e), today=None,
+            "index.html", authed=True, error=str(e), today=None,
             today_label="", gest_label=None, due_date_iso="",
             has_today_data=False, has_qual=False,
             chart=[], peak=1, history=[], total_raw=0, total_minutes=0,
             sel_date_iso="", is_today_selected=True, prev_date=None,
             next_date=None, max_date_iso="", min_date_iso="",
+            **slot_view(default_slot_hours()),
         ), 500
-    return render_template("records.html", error=None, **ctx)
+    return render_template("index.html", error=None, **ctx)
 
 
 @app.get("/records/raw")
@@ -895,7 +1044,8 @@ def records_raw():
             return _set_cookie(make_response(redirect(target)))
         return redirect("/records")
     try:
-        sel = selected_day_from_request(now_cn())
+        hours = get_slot_hours()
+        sel = selected_day_from_request(now_cn(), hours)
         ctx = build_raw_context(sel)
     except Exception as e:
         return render_template(
@@ -905,6 +1055,7 @@ def records_raw():
             sel_title="今天", filtered=False, sel_date_iso="",
             is_today_selected=True, prev_date=None, next_date=None,
             max_date_iso="", min_date_iso="",
+            **slot_view(default_slot_hours()),
         ), 500
     return render_template("raw.html", error=None, **ctx)
 
@@ -913,7 +1064,7 @@ def records_raw():
 def records_login():
     if request.form.get("key", "") != API_KEY:
         return render_template(
-            "records.html", authed=False, error="令牌不正确"
+            "index.html", authed=False, error="令牌不正确"
         ), 401
     return _set_cookie(make_response(redirect("/records")))
 

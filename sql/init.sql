@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS `movement_log` (
 
 CREATE TABLE IF NOT EXISTS `app_setting` (
   `k` varchar(64) NOT NULL COMMENT '设置键，如 due_date',
-  `v` varchar(255) NOT NULL COMMENT '设置值，如 2027-03-06',
+  `v` varchar(255) NOT NULL COMMENT '设置值，如 2027-03-06 或 {"am":5,"pm":12,"ev":18}',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`k`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='应用设置表（如预产期）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='应用设置表（预产期、时段起始整点等）';

@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F5">
+<title>排便记录</title>
+<script>
+(function () {
+  try {
+    var v = localStorage.getItem('fetal-theme');
+    var dark = v === 'dark' || (v !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) {}
+})();
+</script>
+<style>
+{% include "_tokens.css" %}
+
+/* ---------- 排便记录页专属样式（刻度手记：三柱刻度 + 衬线时间 + 温柔粉色） ---------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.app { padding-bottom: 72px; }
+.top-actions { gap: 4px; }
+
+/* 1) 上次排便卡 */
+.hero { padding: 20px 20px 18px; margin-top: 0; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.hero-top .eyebrow { margin: 0; }
+.hero.is-warn {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--amber-soft) 190%);
+  box-shadow: 0 1px 2px rgba(70, 35, 47, .04), 0 14px 36px -22px rgba(150, 96, 15, .5);
+}
+.last-time {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  margin: 4px 0 6px; color: var(--ink);
+  font-family: var(--font-display); font-weight: 700; line-height: 1.1; letter-spacing: -.01em;
+}
+.last-time b { font-size: clamp(40px, 9.6vw, 56px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.last-time i {
+  font-style: normal; font-family: var(--font-sans);
+  font-size: 14.5px; font-weight: 600; color: var(--ink-2); letter-spacing: 0;
+  margin: 0 8px 0 5px;
+}
+.last-time.is-empty { font-size: clamp(30px, 7.6vw, 40px); color: var(--ink-2); margin-top: 6px; }
+.last-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.last-meta .sep { color: var(--line-strong); }
+.last-meta .amt-inline { display: inline-flex; align-items: center; gap: 5px; }
+.last-tip {
+  display: flex; gap: 9px; align-items: flex-start;
+  margin: 14px 0 0; padding: 10px 12px; border-radius: 14px;
+  background: var(--amber-soft); color: var(--amber-deep);
+  font-size: 12px; line-height: 1.65;
+}
+.last-tip svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.hero-metrics {
+  display: grid; grid-template-columns: 1fr 1fr;
+  margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line);
+}
+.metric-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.metric-cell + .metric-cell { padding-left: 16px; border-left: 1px solid var(--line); }
+.mc-num { display: flex; align-items: baseline; gap: 4px; }
+.mc-num b { font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.mc-num i { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.metric-cell > span { font-size: 12px; font-weight: 600; color: var(--ink-3); line-height: 1.3; }
+
+/* 2) 记一次 */
+.amount-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.amount-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 92px; padding: 14px 8px 11px;
+  border-radius: 20px; border: 1px solid var(--line);
+  background: var(--surface-warm); color: var(--ink);
+  touch-action: manipulation;
+  transition: border-color .16s ease, background .16s ease, transform .14s var(--ease-out), box-shadow .16s ease;
+}
+.amount-btn:hover { border-color: var(--rose); background: var(--rose-tint); }
+.amount-btn:active { transform: scale(.97); }
+.amount-btn.is-hit { border-color: var(--rose); background: var(--rose-soft); }
+.amount-btn .amount-label { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.amount-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; }
+.amount-bars i { display: block; width: 5px; border-radius: 999px; background: var(--line-strong); }
+.amount-bars i:nth-child(1) { height: 9px; }
+.amount-bars i:nth-child(2) { height: 15px; }
+.amount-bars i:nth-child(3) { height: 22px; }
+.amount-bars i.on { background: var(--rose); }
+
+/* 3) 近 7 天次数 */
+.week-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.wcol { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.wval { font-size: 12px; font-weight: 700; line-height: 1; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wval.is-zero { color: var(--ink-3); opacity: .65; font-weight: 600; }
+.wtrack {
+  display: flex; align-items: flex-end; justify-content: center;
+  width: 100%; max-width: 36px; height: 76px; padding: 4px;
+  border-radius: 12px; background: var(--paper-2);
+}
+.wcol.is-today .wtrack { background: var(--rose-tint); }
+.wbar { width: 100%; border-radius: 9px; background: var(--bar-muted); transition: height .3s var(--ease-out); }
+.wcol.is-today .wbar { background: var(--bar-today); }
+.wbar.is-zero { background: var(--line); }
+.wday { font-size: 11.5px; font-weight: 600; color: var(--ink-3); line-height: 1.2; }
+.wcol.is-today .wday { color: var(--rose-deep); font-weight: 800; }
+
+/* 4) 最近记录 */
+.rec-list { list-style: none; margin: 0; padding: 0; }
+.rec-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.rec-row:first-child { border-top: 0; padding-top: 0; }
+.rec-row:last-child { padding-bottom: 0; }
+.rec-when { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.rec-when b {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-display); font-size: 19px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+.rec-when b small {
+  font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; letter-spacing: .02em;
+  color: var(--rose-deep); background: var(--rose-soft); padding: 1px 7px; border-radius: 999px;
+}
+.rec-when span { font-size: 11.5px; color: var(--ink-3); line-height: 1.4; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.amount-chip {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 5px 10px 5px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-warm);
+  font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap;
+}
+.mini-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.mini-bars i { display: block; width: 3px; border-radius: 2px; background: var(--line-strong); }
+.mini-bars i:nth-child(1) { height: 5px; }
+.mini-bars i:nth-child(2) { height: 8px; }
+.mini-bars i:nth-child(3) { height: 12px; }
+.mini-bars i.on { background: var(--rose); }
+.rec-acts { display: flex; align-items: center; gap: 0; flex: none; }
+.mini-icon {
+  display: inline-grid; place-items: center; width: 44px; height: 44px;
+  border: 0; border-radius: 13px; background: transparent; color: var(--ink-3);
+  transition: background .16s ease, color .16s ease;
+}
+.mini-icon:hover { background: var(--chip); color: var(--ink); }
+.mini-icon.del:hover { background: var(--danger-soft); color: var(--danger); }
+.mini-icon svg { width: 18px; height: 18px; display: block; }
+.list-empty { margin: 0; padding: 6px 0 2px; font-size: 13px; color: var(--ink-3); line-height: 1.7; }
+.list-err { margin: 0; padding: 6px 0 2px; font-size: 13px; color: var(--danger); line-height: 1.7; }
+
+/* 5) 弹层内细节 */
+.sheet-summary {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 16px; padding: 11px 13px; border-radius: 16px;
+  background: var(--surface-warm); border: 1px solid var(--line);
+  font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+.sheet-summary b { color: var(--ink); font-weight: 700; }
+/* 改时间：快捷补录（主）+ 双列滚轮（「其他时间…」二级） */
+.tp-preview {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 10px; padding: 10px 14px; border-radius: 18px;
+  background: var(--surface-warm); border: 1px solid var(--line);
+}
+.tp-preview-main {
+  font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tp-preview-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+#editMask .sheet { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+#editMask .sheet-head { margin-bottom: 8px; }
+#editMask .sheet-actions { margin-top: 12px; }
+#editMask .form-err { margin: 6px 0 0; }
+
+.quick-tip { margin: 0 0 8px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+.quick-list { display: flex; flex-direction: column; gap: 7px; }
+.quick-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 50px; padding: 0 14px; border-radius: 16px;
+  border: 1px solid var(--line); background: var(--surface-warm);
+  font-size: 14.5px; font-weight: 700; color: var(--ink);
+  touch-action: manipulation;
+  transition: border-color .14s ease, background .14s ease, transform .12s var(--ease-out);
+}
+.quick-row:hover { border-color: var(--rose); background: var(--rose-tint); }
+.quick-row:active { transform: scale(.985); }
+.quick-row[disabled] { opacity: .55; }
+.quick-main { white-space: nowrap; }
+.quick-to { font-size: 12.5px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-more {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 46px; margin-top: 10px; border-radius: 16px;
+  border: 1px dashed var(--line-strong); background: transparent;
+  font-size: 13px; font-weight: 700; color: var(--ink-2);
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.tp-more:hover { border-color: var(--rose); color: var(--rose-deep); background: var(--rose-tint); }
+.tp-more[disabled] { opacity: .55; }
+.back-link {
+  display: inline-flex; align-items: center; min-height: 36px; margin: -4px 0 4px -4px; padding: 0 8px;
+  border: 0; background: none; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--rose-deep);
+}
+.back-link:hover { background: var(--rose-soft); }
+
+/* 双列滚轮 */
+.tp-days { display: flex; gap: 8px; flex-wrap: wrap; }
+.tp-day {
+  flex: 1 1 0; min-width: 78px; min-height: 44px; padding: 0 8px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--surface-warm);
+  font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap;
+  touch-action: manipulation;
+  transition: border-color .14s ease, background .14s ease, color .14s ease, transform .12s var(--ease-out);
+}
+.tp-day:hover { border-color: var(--rose); color: var(--rose-deep); }
+.tp-day:active { transform: scale(.97); }
+.tp-day.is-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose-deep); }
+.wheel-wrap { display: flex; align-items: flex-start; justify-content: center; gap: 8px; margin: 10px 0 0; }
+.wheel-col { position: relative; width: 108px; }
+.wheel-band { position: absolute; top: 66px; left: 0; right: 0; height: 44px; border-radius: 14px; background: var(--rose-soft); pointer-events: none; }
+.wh {
+  position: relative; z-index: 1; height: 176px; overflow-y: auto; scroll-snap-type: y mandatory; outline: none;
+  scrollbar-width: none; -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24%, #000 76%, transparent 100%);
+}
+.wh::-webkit-scrollbar { display: none; }
+.wh:focus-visible { box-shadow: 0 0 0 2px var(--rose); border-radius: 14px; }
+.wh-pad { height: 66px; }
+.wh-item {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 44px;
+  border: 0; background: transparent; scroll-snap-align: center;
+  font-family: var(--font-display); font-size: 21px; font-weight: 600; color: var(--ink-3);
+  font-variant-numeric: tabular-nums; transition: color .12s ease, font-size .12s ease;
+}
+.wh-item.is-on { color: var(--rose-deep); font-weight: 700; font-size: 26px; }
+.wheel-sep { height: 176px; display: flex; align-items: center; font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--ink-2); }
+.wheel-lbls { display: flex; justify-content: center; gap: 8px; }
+.wheel-lbls span { width: 108px; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
+.sheet-actions .btn { flex: 1; }
+.btn.danger { background: var(--danger); color: #FFFFFF; }
+:root[data-theme="dark"] .btn.danger { color: #2B141C; }
+.del-copy { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.del-copy b { color: var(--ink); }
+
+.toast { bottom: calc(28px + env(safe-area-inset-bottom)); max-width: min(88vw, 420px); display: flex; align-items: center; gap: 8px; }
+.toast:not(.has-action) { display: block; }
+.toast.is-on { pointer-events: auto; }
+.toast.has-action { padding: 6px 6px 6px 16px; }
+.toast .toast-act {
+  border: 0; background: transparent; color: #FFC9DA;
+  font-size: 12.5px; font-weight: 800; letter-spacing: .02em;
+  min-height: 36px; padding: 0 12px; border-radius: 999px; flex: none;
+}
+.toast .toast-act:hover { background: rgba(255, 255, 255, .14); }
+:root[data-theme="dark"] .toast .toast-act { color: #9E2E55; }
+:root[data-theme="dark"] .toast .toast-act:hover { background: rgba(0, 0, 0, .07); }
+
+.panel.is-busy { opacity: .72; }
+.foot-note { margin: 18px 6px 0; text-align: center; font-size: 11.5px; line-height: 1.7; color: var(--ink-3); }
+
+@media (max-width: 400px) {
+  .panel { padding: 16px 14px; border-radius: 22px; }
+  .hero { padding: 18px 16px 16px; }
+  .amount-btn { min-height: 88px; border-radius: 18px; }
+  .brand-name { font-size: 15.5px; }
+  .gest-chip { padding: 2px 9px; }
+  .top .text-link { padding: 0 8px; }
+}
+@media (max-width: 340px) {
+  .gest-chip { display: none; }
+}
+</style>
+</head>
+<body>
+
+{% if not authed %}
+
+<div class="login-wrap">
+  <section class="login-card panel" aria-labelledby="loginTitle">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="52" height="52" viewBox="0 0 52 52"><rect class="bm-bg" x="0" y="0" width="52" height="52" rx="18"/><rect x="14.5" y="21" width="5.5" height="12" rx="2.75"/><rect x="23.25" y="13.5" width="5.5" height="25" rx="2.75"/><rect x="32" y="18" width="5.5" height="17" rx="2.75"/></svg>
+    </span>
+    <h1 id="loginTitle">排便记录</h1>
+    <p>请输入访问令牌，查看并记录排便情况。</p>
+    <form method="post" action="/bowel/login">
+      <label for="loginKey">访问令牌</label>
+      <input id="loginKey" name="key" type="password" autocomplete="current-password" placeholder="粘贴 API 令牌" required autofocus>
+      <button type="submit" class="btn primary">查看记录</button>
+    </form>
+    {% if error %}<div class="form-err" role="alert">{{ error }}</div>{% endif %}
+    <p class="login-foot">令牌只保存在这台设备里，和胎动记录共用同一个。</p>
+  </section>
+</div>
+
+{% else %}
+
+<main class="app" id="bowelApp">
+  <h1 class="sr-only">排便记录</h1>
+
+  <header class="top">
+    <a class="brand" href="/bowel" aria-label="排便记录 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34"><rect class="bm-bg" x="0" y="0" width="34" height="34" rx="12"/><rect x="9.5" y="14" width="3.6" height="8" rx="1.8"/><rect x="15.2" y="9" width="3.6" height="16" rx="1.8"/><rect x="20.9" y="12" width="3.6" height="11" rx="1.8"/></svg>
+      </span>
+      <span class="brand-name">排便记录</span>
+    </a>
+    <div class="top-actions">
+      {% if gest_label %}<span class="gest-chip" title="孕周跟随胎动页的预产期设置">{{ gest_label }}</span>{% endif %}
+      <a class="text-link" href="/records" aria-label="回到胎动记录">胎动记录</a>
+    </div>
+  </header>
+
+  {% if error %}<div class="panel form-err" role="alert">{{ error }}</div>{% endif %}
+
+  <!-- 1) 上次排便 -->
+  <section class="panel hero" id="hero" aria-labelledby="heroLabel"></section>
+
+  <!-- 2) 记一次 -->
+  <section class="panel" aria-labelledby="recTitle">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">记一次</p>
+        <h2 class="panel-title" id="recTitle">今天的排便量</h2>
+      </div>
+      <span class="soft-note" style="text-align:right">点一下立即记录<br>时间 = 现在</span>
+    </div>
+    <div class="amount-grid" role="group" aria-label="选择排便量并立即记录">
+      <button type="button" class="amount-btn" data-amount="small" aria-label="记录一次，量少">
+        <span class="amount-bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+        <span class="amount-label">少</span>
+      </button>
+      <button type="button" class="amount-btn" data-amount="medium" aria-label="记录一次，量中">
+        <span class="amount-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
+        <span class="amount-label">中</span>
+      </button>
+      <button type="button" class="amount-btn" data-amount="large" aria-label="记录一次，量多">
+        <span class="amount-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+        <span class="amount-label">多</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 3) 近 7 天次数 -->
+  <section class="panel" aria-labelledby="weekTitle">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">频次</p>
+        <h2 class="panel-title" id="weekTitle">近 7 天次数</h2>
+      </div>
+      <span class="soft-note" style="text-align:right">每天排便几次<br>0 次也会显示</span>
+    </div>
+    <div class="week-chart" id="weekChart" role="img" aria-label="近 7 天每天排便次数"></div>
+  </section>
+
+  <!-- 4) 最近记录 -->
+  <section class="panel" aria-labelledby="listTitle">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">回看</p>
+        <h2 class="panel-title" id="listTitle">最近记录</h2>
+      </div>
+      <span class="soft-note" style="text-align:right">最近 10 条<br>可改时间或删除</span>
+    </div>
+    <ul class="rec-list" id="recList"></ul>
+  </section>
+
+  <p class="foot-note">只记录时间与量，仅保存在家庭服务器里。<br>仅为个人记录参考，不能替代医生判断；持续不排便或不适请咨询医生。</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 改时间抽屉（内容由脚本按 快捷补录 / 双列滚轮 两种视图渲染） -->
+<div class="sheet-mask" id="editMask" hidden>
+  <div class="sheet sheet-time" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="editTitle"></div>
+</div>
+
+<!-- 删除确认抽屉 -->
+<div class="sheet-mask" id="delMask" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div>
+        <p class="eyebrow">删除记录</p>
+        <h2 id="delTitle">删除这一条？</h2>
+      </div>
+      <button type="button" class="icon-btn sheet-close" data-close aria-label="关闭">×</button>
+    </div>
+    <p class="sheet-summary" id="delSummary"></p>
+    <p class="del-copy">删除后这条记录不再参与「上次排便」和近 7 天统计，<b>无法恢复</b>。</p>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" data-close>取消</button>
+      <button type="button" class="btn danger" id="delConfirm">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__BOWEL_INIT__ = {{ (summary or {}) | tojson }};
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var INIT = window.__BOWEL_INIT__ || {};
+  var AMOUNT_LABEL = { small: '少', medium: '中', large: '多' };
+  var AMOUNT_LVL = { small: 1, medium: 2, large: 3 };
+  var WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var MAX_LIST = 10;
+
+  var heroEl = document.getElementById('hero');
+  var weekEl = document.getElementById('weekChart');
+  var listEl = document.getElementById('recList');
+  var toastEl = document.getElementById('toast');
+  var editMask = document.getElementById('editMask');
+  var delMask = document.getElementById('delMask');
+  var editSheet = document.getElementById('editSheet');
+  var delSummary = document.getElementById('delSummary');
+  var delConfirm = document.getElementById('delConfirm');
+
+  var state = { now: null, last: null, todayCount: 0, weekTotal: 0, isWarn: false, week: [], recent: [] };
+  var editingId = null;
+  var deletingId = null;
+  var editSession = null;
+  var lastTrigger = null;
+  var toastTimer = null;
+  var busy = false;
+
+  /* ---------- 墙上时间工具（前后端统一按 Asia/Shanghai 本地时间字符串，不依赖浏览器时区） ---------- */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseWall(s) {
+    if (!s) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s));
+    if (!m) return null;
+    var o = { y: +m[1], m: +m[2], d: +m[3], H: +m[4], M: +m[5], S: +(m[6] || 0) };
+    o.ms = Date.UTC(o.y, o.m - 1, o.d, o.H, o.M, o.S);
+    o.day = Date.UTC(o.y, o.m - 1, o.d);
+    return o;
+  }
+  function hm(t) { return pad2(t.H) + ':' + pad2(t.M); }
+  function ymd(t) { return t.y + '-' + pad2(t.m) + '-' + pad2(t.d); }
+  function weekdayOf(t) { return WEEKDAYS[new Date(t.day).getUTCDay()]; }
+  function dayDiff(t) { return Math.round((state.now.day - t.day) / 86400000); }
+
+  function relParts(at) {
+    var mins = Math.floor((state.now.ms - at.ms) / 60000);
+    if (mins < 1) return { text: '刚刚' };
+    if (mins < 60) return { parts: [[String(mins), '分钟前']] };
+    var hrs = Math.floor(mins / 60), m = mins % 60;
+    if (hrs < 24) {
+      var p1 = [[String(hrs), '小时']];
+      if (m > 0) p1.push([String(m), '分钟前']); else p1[0][1] = '小时前';
+      return { parts: p1 };
+    }
+    var days = Math.floor(hrs / 24), h = hrs % 24;
+    var p2 = [[String(days), '天']];
+    if (h > 0) p2.push([String(h), '小时前']); else p2[0][1] = '天前';
+    return { parts: p2 };
+  }
+  function absLabel(at) {
+    var dd = dayDiff(at);
+    if (dd === 0) return '今天 ' + hm(at);
+    if (dd === 1) return '昨天 ' + hm(at);
+    if (at.y === state.now.y) return at.m + ' 月 ' + at.d + ' 日 ' + hm(at);
+    return at.y + ' 年 ' + at.m + ' 月 ' + at.d + ' 日 ' + hm(at);
+  }
+  function dayTag(at) {
+    var dd = dayDiff(at);
+    if (dd === 0) return '今天';
+    if (dd === 1) return '昨天';
+    return null;
+  }
+  function dateLine(at) {
+    var s = at.m + ' 月 ' + at.d + ' 日 · ' + weekdayOf(at);
+    if (at.y !== state.now.y) s = at.y + ' 年 ' + s;
+    return s;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function barsHtml(lvl, cls) {
+    var s = '';
+    for (var i = 1; i <= 3; i++) s += '<i class="' + (i <= lvl ? 'on' : '') + '"></i>';
+    return '<span class="' + cls + '" aria-hidden="true">' + s + '</span>';
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderHero() {
+    var last = state.last;
+    var html = '';
+    if (!last) {
+      heroEl.className = 'panel hero';
+      html +=
+        '<div class="hero-top">' +
+          '<p class="eyebrow" id="heroLabel">上次排便</p>' +
+          '<span class="pill pill-none"><i class="pill-dot"></i>暂无记录</span>' +
+        '</div>' +
+        '<div class="last-time is-empty">还没有记录</div>' +
+        '<p class="last-meta"><span>第一次记录后，这里会显示距离上次多久</span></p>' +
+        '<div class="hero-metrics">' +
+          '<div class="metric-cell"><div class="mc-num"><b>0</b><i>次</i></div><span>今天</span></div>' +
+          '<div class="metric-cell"><div class="mc-num"><b>0</b><i>次</i></div><span>近 7 天</span></div>' +
+        '</div>';
+    } else {
+      var warn = state.isWarn;
+      heroEl.className = 'panel hero' + (warn ? ' is-warn' : '');
+      var rel = relParts(last.at);
+      var relHtml = rel.text
+        ? esc(rel.text)
+        : rel.parts.map(function (p) { return '<b>' + esc(p[0]) + '</b><i>' + esc(p[1]) + '</i>'; }).join('');
+      var relPlain = rel.text || rel.parts.map(function (p) { return p[0] + ' ' + p[1]; }).join(' ');
+      var pillHtml = warn
+        ? '<span class="pill pill-warn"><span aria-hidden="true">!</span>已超过 48 小时</span>'
+        : '<span class="pill pill-ok"><i class="pill-dot"></i>节奏正常</span>';
+      var amt = last.amount;
+      html +=
+        '<div class="hero-top">' +
+          '<p class="eyebrow" id="heroLabel">上次排便</p>' + pillHtml +
+        '</div>' +
+        '<div class="last-time" aria-label="' + esc(relPlain) + '">' + relHtml + '</div>' +
+        '<p class="last-meta">' +
+          '<span>' + esc(absLabel(last.at)) + '</span>' +
+          '<span class="sep" aria-hidden="true">·</span>' +
+          '<span class="amt-inline">量' + barsHtml(AMOUNT_LVL[amt], 'mini-bars') + esc(AMOUNT_LABEL[amt] || amt) + '</span>' +
+        '</p>' +
+        '<div class="hero-metrics">' +
+          '<div class="metric-cell"><div class="mc-num"><b>' + state.todayCount + '</b><i>次</i></div><span>今天</span></div>' +
+          '<div class="metric-cell"><div class="mc-num"><b>' + state.weekTotal + '</b><i>次</i></div><span>近 7 天</span></div>' +
+        '</div>' +
+        (warn
+          ? '<p class="last-tip">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.2"/></svg>' +
+              '<span>已超过 48 小时没有记录。多喝水、多吃蔬果、适当散步；若持续不排便或伴有腹胀、腹痛，请咨询医生。</span>' +
+            '</p>'
+          : '');
+    }
+    heroEl.innerHTML = html;
+  }
+
+  function renderWeek() {
+    var data = state.week || [];
+    var max = 1;
+    data.forEach(function (d) { if (d.count > max) max = d.count; });
+    var html = '';
+    data.forEach(function (d) {
+      var h = d.count === 0 ? 6 : Math.max(12, Math.round(d.count / max * 62));
+      html +=
+        '<div class="wcol' + (d.is_today ? ' is-today' : '') + '">' +
+          '<span class="wval' + (d.count === 0 ? ' is-zero' : '') + '">' + d.count + '</span>' +
+          '<div class="wtrack"><div class="wbar' + (d.count === 0 ? ' is-zero' : '') + '" style="height:' + h + 'px"></div></div>' +
+          '<span class="wday">' + (d.is_today ? '今天' : esc(d.weekday)) + '</span>' +
+        '</div>';
+    });
+    weekEl.innerHTML = html;
+    var desc = data.map(function (d) {
+      var parts = d.date.split('-');
+      return (d.is_today ? '今天' : (+parts[1]) + ' 月 ' + (+parts[2]) + ' 日') + ' ' + d.count + ' 次';
+    }).join('，');
+    weekEl.setAttribute('aria-label', '近 7 天每天排便次数：' + desc);
+  }
+
+  function renderList() {
+    var list = state.recent.slice(0, MAX_LIST);
+    if (!list.length) {
+      listEl.innerHTML = '<li class="list-empty">还没有记录。点上面的「少 / 中 / 多」记下第一次。</li>';
+      return;
+    }
+    var html = '';
+    list.forEach(function (r) {
+      var amt = r.amount;
+      var tag = dayTag(r.at);
+      html +=
+        '<li class="rec-row">' +
+          '<div class="rec-when">' +
+            '<b>' + hm(r.at) + (tag ? '<small>' + tag + '</small>' : '') + '</b>' +
+            '<span>' + esc(dateLine(r.at)) + '</span>' +
+          '</div>' +
+          '<span class="amount-chip">' + barsHtml(AMOUNT_LVL[amt] || 0, 'mini-bars') + esc(AMOUNT_LABEL[amt] || amt) + '</span>' +
+          '<div class="rec-acts">' +
+            '<button type="button" class="mini-icon" data-edit="' + r.id + '" aria-label="修改 ' + esc(absLabel(r.at)) + ' 的时间" title="改时间">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.6 8.6a1.8 1.8 0 0 0 0-2.6l-1.6-1.6a1.8 1.8 0 0 0-2.6 0L4 15.8V20z"/><path d="M13.6 6.2l4.2 4.2"/></svg>' +
+            '</button>' +
+            '<button type="button" class="mini-icon del" data-del="' + r.id + '" aria-label="删除 ' + esc(absLabel(r.at)) + ' 的记录" title="删除">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.9 12.1c.1 1 .9 1.9 2 1.9h5.2c1.1 0 1.9-.9 2-1.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</li>';
+    });
+    listEl.innerHTML = html;
+  }
+
+  function renderAll() {
+    renderHero();
+    renderWeek();
+    renderList();
+  }
+
+  function applySummary(s) {
+    state.now = parseWall(s.now);
+    state.last = s.last ? { id: s.last.id, at: parseWall(s.last.recorded_at), amount: s.last.amount } : null;
+    state.todayCount = s.today_count || 0;
+    state.weekTotal = s.week_total || 0;
+    state.isWarn = !!s.is_warn;
+    state.week = s.week || [];
+    state.recent = (s.recent || []).map(function (r) {
+      return { id: r.id, at: parseWall(r.recorded_at), amount: r.amount };
+    });
+    renderAll();
+  }
+
+  /* ---------- 接口 ---------- */
+  function api(method, url, body) {
+    var opt = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (body) {
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(url, opt).then(function (r) {
+      return r.json().catch(function () {
+        return { ok: false, error: '服务返回异常（HTTP ' + r.status + '）' };
+      });
+    }).catch(function () {
+      return { ok: false, error: '网络不通，请稍后再试' };
+    });
+  }
+
+  /* ---------- Toast（含 5 秒撤销） ---------- */
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('is-on', 'has-action');
+    toastEl.innerHTML = '';
+  }
+  function showToast(msg, actionLabel, onAction, ms) {
+    clearTimeout(toastTimer);
+    toastEl.classList.toggle('has-action', !!actionLabel);
+    toastEl.innerHTML = '<span>' + esc(msg) + '</span>' +
+      (actionLabel ? '<button type="button" class="toast-act" id="toastAct">' + esc(actionLabel) + '</button>' : '');
+    toastEl.classList.add('is-on');
+    if (actionLabel) {
+      document.getElementById('toastAct').addEventListener('click', function () {
+        hideToast();
+        onAction();
+      });
+    }
+    toastTimer = setTimeout(hideToast, ms || 5000);
+  }
+
+  /* ---------- 记一次 / 撤销 ---------- */
+  function addRecord(amount) {
+    if (busy) return;
+    busy = true;
+    api('POST', '/api/bowel', { amount: amount }).then(function (d) {
+      busy = false;
+      if (!d.ok) { showToast(d.error || '记录失败，请重试'); return; }
+      var recTime = d.record ? parseWall(d.record.recorded_at) : parseWall(d.summary.now);
+      applySummary(d.summary);
+      var rid = d.id;
+      showToast('已记录：' + AMOUNT_LABEL[amount] + ' · ' + (recTime ? hm(recTime) : ''), '撤销', function () {
+        api('DELETE', '/api/bowel/' + rid).then(function (x) {
+          if (x.ok) {
+            applySummary(x.summary);
+            showToast('已撤销');
+          } else {
+            showToast(x.error || '撤销失败');
+          }
+        });
+      });
+    });
+  }
+
+  /* ---------- 弹层通用 ---------- */
+  function focusables(mask) {
+    return Array.prototype.slice.call(
+      mask.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')
+    ).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+  }
+  function openSheet(mask, trigger) {
+    lastTrigger = trigger || document.activeElement;
+    hideToast();
+    mask.hidden = false;
+    document.body.classList.add('modal-open');
+    setTimeout(function () {
+      var pref = mask.querySelector('.quick-row') || mask.querySelector('.wh-item.is-on') || mask.querySelector('.field-input') || mask.querySelector('.sheet-close') || focusables(mask)[0];
+      if (pref && !mask.hidden) pref.focus();
+    }, 60);
+  }
+  function closeSheet(mask) {
+    if (!mask || mask.hidden) return;
+    mask.hidden = true;
+    if (editMask.hidden && delMask.hidden) document.body.classList.remove('modal-open');
+    if (lastTrigger && document.body.contains(lastTrigger)) {
+      lastTrigger.focus();
+      lastTrigger = null;
+    }
+  }
+
+  /* ---------- 改时间：方案 A 快捷补录（主）+ 方案 B 双列滚轮（「其他时间…」二级） ---------- */
+  var QUICK_PRESETS = [
+    { label: '此刻', mins: 0 },
+    { label: '10 分钟前', mins: 10 },
+    { label: '30 分钟前', mins: 30 },
+    { label: '1 小时前', mins: 60 },
+    { label: '2 小时前', mins: 120 },
+    { label: '昨天此刻', mins: 1440 }
+  ];
+  var ITEM_H = 44;
+
+  function findRecent(id) {
+    for (var i = 0; i < state.recent.length; i++) if (state.recent[i].id === id) return state.recent[i];
+    return null;
+  }
+  function clampInt(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function wallFromMs(ms) {
+    var d = new Date(ms);
+    var o = { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), H: d.getUTCHours(), M: d.getUTCMinutes(), S: 0 };
+    o.ms = Date.UTC(o.y, o.m - 1, o.d, o.H, o.M, 0);
+    o.day = Date.UTC(o.y, o.m - 1, o.d);
+    return o;
+  }
+  /* 服务端当前时间截到分钟；相对预设都从它倒推，不依赖手机本地时钟 */
+  function nowMinuteWall() { return wallFromMs(state.now.ms - state.now.S * 1000); }
+  function ymdOf(w) { return w.y + '-' + pad2(w.m) + '-' + pad2(w.d); }
+  function presetTarget(p) { return wallFromMs(nowMinuteWall().ms - (p.mins || 0) * 60000); }
+  function dayLabelOf(w) {
+    var off = Math.round((state.now.day - Date.UTC(w.y, w.m - 1, w.d)) / 86400000);
+    if (off === 0) return '今天';
+    if (off === 1) return '昨天';
+    if (off === 2) return '前天';
+    return w.m + ' 月 ' + w.d + ' 日';
+  }
+  /* 日期候选：今天 / 昨天 / 前天；原记录更早时末尾保留其原日期 */
+  function dayChipsData(orig) {
+    var arr = [];
+    function push(y, m, d, label) {
+      var key = ymdOf({ y: y, m: m, d: d });
+      for (var i = 0; i < arr.length; i++) if (arr[i].key === key) return;
+      arr.push({ key: key, y: y, m: m, d: d, label: label });
+    }
+    for (var off = 0; off <= 2; off++) {
+      var dt = new Date(state.now.day - off * 86400000);
+      push(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(),
+        off === 0 ? '今天' : (off === 1 ? '昨天' : '前天'));
+    }
+    if (orig) {
+      var key = ymdOf(orig), found = false;
+      for (var k = 0; k < arr.length; k++) if (arr[k].key === key) found = true;
+      if (!found) push(orig.y, orig.m, orig.d, orig.m + ' 月 ' + orig.d + ' 日');
+    }
+    return arr;
+  }
+  function sheetHeadHtml() {
+    return '<div class="grip" aria-hidden="true"></div>' +
+      '<div class="sheet-head"><div><p class="eyebrow">修改记录</p><h2 id="editTitle">改时间</h2></div>' +
+      '<button type="button" class="icon-btn sheet-close" data-close aria-label="关闭">×</button></div>';
+  }
+
+  function openEdit(id, trigger) {
+    var rec = findRecent(id);
+    if (!rec) return;
+    editingId = id;
+    editSession = { id: rec.id, amount: rec.amount, originalAt: rec.at };
+    openSheet(editMask, trigger);
+    openQuickView();
+  }
+
+  /* ----- 视图 1：快捷补录（点一条立即生效，Toast 5 秒可撤销） ----- */
+  function openQuickView() {
+    var s = editSession;
+    if (!s) return;
+    var rows = '';
+    QUICK_PRESETS.forEach(function (p, i) {
+      var t = presetTarget(p);
+      rows += '<button type="button" class="quick-row" data-q="' + i + '">' +
+        '<span class="quick-main">' + p.label + '</span>' +
+        '<span class="quick-to">' + dayLabelOf(t) + ' ' + hm(t) + '</span></button>';
+    });
+    editSheet.innerHTML = sheetHeadHtml() +
+      '<div class="tp-preview"><div class="tp-preview-main">' + esc(absLabel(s.originalAt)) + '</div><div class="tp-preview-sub">原记录</div></div>' +
+      '<p class="quick-tip">点一下直接改好并关闭，5 秒内可撤销</p>' +
+      '<div class="quick-list" id="quickList">' + rows + '</div>' +
+      '<p class="form-err" id="quickErr" role="alert"></p>' +
+      '<button type="button" class="tp-more" id="editMore">其他时间…（自己挑）</button>';
+    var listWrap = document.getElementById('quickList');
+    var errEl = document.getElementById('quickErr');
+    var moreBtn = document.getElementById('editMore');
+    var btns = Array.prototype.slice.call(listWrap.querySelectorAll('.quick-row'));
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        errEl.textContent = '';
+        applyEditAt(presetTarget(QUICK_PRESETS[+b.getAttribute('data-q')]), errEl, btns.concat([moreBtn]));
+      });
+    });
+    moreBtn.addEventListener('click', function () {
+      if (busy) return;
+      openWheelView();
+    });
+  }
+
+  function applyEditAt(target, errEl, disableEls) {
+    if (busy || !editSession) return;
+    busy = true;
+    if (disableEls) disableEls.forEach(function (el) { if (el) el.disabled = true; });
+    var rid = editSession.id;
+    var prevAt = editSession.originalAt;
+    api('PATCH', '/api/bowel/' + rid, {
+      recorded_at: ymdOf(target) + 'T' + pad2(target.H) + ':' + pad2(target.M)
+    }).then(function (d) {
+      busy = false;
+      if (disableEls) disableEls.forEach(function (el) { if (el) el.disabled = false; });
+      if (!d.ok) {
+        if (errEl) errEl.textContent = d.error || '保存失败，请重试';
+        else showToast(d.error || '保存失败，请重试');
+        return;
+      }
+      finishEditSuccess(rid, prevAt, target, d);
+    });
+  }
+
+  function finishEditSuccess(rid, prevAt, target, d) {
+    editingId = null;
+    editSession = null;
+    closeSheet(editMask);
+    applySummary(d.summary);
+    var moved = null;
+    (d.summary.recent || []).forEach(function (r) { if (r.id === rid) moved = r; });
+    showToast('已改到 ' + (moved ? absLabel(parseWall(moved.recorded_at)) : absLabel(target)), '撤销', function () {
+      api('PATCH', '/api/bowel/' + rid, {
+        recorded_at: ymdOf(prevAt) + 'T' + pad2(prevAt.H) + ':' + pad2(prevAt.M)
+      }).then(function (x) {
+        if (x.ok) {
+          applySummary(x.summary);
+          showToast('已撤销');
+        } else {
+          showToast(x.error || '撤销失败，请重试');
+        }
+      });
+    });
+  }
+
+  /* ----- 视图 2：双列滚轮（任意时刻；「今天」时未来时刻不出现，分钟 5 分钟一格） ----- */
+  function openWheelView() {
+    var s = editSession;
+    if (!s) return;
+    var orig = s.originalAt;
+    var days = dayChipsData(orig);
+    var draft = { y: orig.y, m: orig.m, d: orig.d, H: orig.H, M: Math.floor(orig.M / 5) * 5 };
+
+    function isToday() {
+      var n = state.now;
+      return draft.y === n.y && draft.m === n.m && draft.d === n.d;
+    }
+    function maxH() { return isToday() ? state.now.H : 23; }
+    function minsFor(H) {
+      var max = 55;
+      if (isToday() && H === state.now.H) max = Math.floor(state.now.M / 5) * 5;
+      var arr = [];
+      for (var m = 0; m <= max; m += 5) arr.push(m);
+      return arr;
+    }
+    function clampDraft() {
+      draft.H = Math.min(draft.H, maxH());
+      var ml = minsFor(draft.H);
+      if (ml.indexOf(draft.M) === -1) draft.M = ml[ml.length - 1];
+    }
+    clampDraft();
+
+    editSheet.innerHTML = sheetHeadHtml() +
+      '<button type="button" class="back-link" id="wBack">← 快捷选项</button>' +
+      '<div class="tp-preview"><div class="tp-preview-main" id="wPreview" aria-live="polite"></div><div class="tp-preview-sub">滚轮选择</div></div>' +
+      '<span class="field-label" id="wDayLabel">哪天</span>' +
+      '<div class="tp-days" id="wDays" role="group" aria-labelledby="wDayLabel"></div>' +
+      '<div class="wheel-wrap">' +
+        '<div class="wheel-col"><div class="wheel-band" aria-hidden="true"></div><div class="wh" id="whHour" tabindex="0" role="listbox" aria-label="小时"></div></div>' +
+        '<div class="wheel-sep" aria-hidden="true">:</div>' +
+        '<div class="wheel-col"><div class="wheel-band" aria-hidden="true"></div><div class="wh" id="whMin" tabindex="0" role="listbox" aria-label="分钟"></div></div>' +
+      '</div>' +
+      '<div class="wheel-lbls" aria-hidden="true"><span>小时</span><span>分钟</span></div>' +
+      '<p class="form-err" id="wheelErr" role="alert"></p>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn ghost" data-close>取消</button>' +
+        '<button type="button" class="btn primary" id="wSave">保存</button>' +
+      '</div>';
+
+    var daysEl = document.getElementById('wDays');
+    var hourEl = document.getElementById('whHour');
+    var minEl = document.getElementById('whMin');
+    var previewEl = document.getElementById('wPreview');
+    var errEl = document.getElementById('wheelErr');
+    var saveBtn = document.getElementById('wSave');
+    var backBtn = document.getElementById('wBack');
+    var hourList = [];
+    var minList = [];
+
+    function renderDays() {
+      var html = '';
+      days.forEach(function (d) {
+        var on = d.y === draft.y && d.m === draft.m && d.d === draft.d;
+        html += '<button type="button" class="tp-day' + (on ? ' is-on' : '') + '" data-day="' + d.key +
+          '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(d.label) + '</button>';
+      });
+      daysEl.innerHTML = html;
+    }
+    function buildWheel(el, list, selIdx) {
+      var html = '<div class="wh-pad"></div>';
+      list.forEach(function (v, i) {
+        var on = i === selIdx;
+        html += '<button type="button" class="wh-item' + (on ? ' is-on' : '') + '" data-i="' + i +
+          '" role="option" aria-selected="' + (on ? 'true' : 'false') + '">' + pad2(v) + '</button>';
+      });
+      html += '<div class="wh-pad"></div>';
+      el.innerHTML = html;
+      el.scrollTop = selIdx * ITEM_H;
+    }
+    function markWheel(el, selIdx) {
+      Array.prototype.forEach.call(el.querySelectorAll('.wh-item'), function (b, i) {
+        b.classList.toggle('is-on', i === selIdx);
+        b.setAttribute('aria-selected', i === selIdx ? 'true' : 'false');
+      });
+    }
+    function renderHours() {
+      hourList = [];
+      for (var h = 0; h <= maxH(); h++) hourList.push(h);
+      buildWheel(hourEl, hourList, hourList.indexOf(draft.H));
+    }
+    function renderMins() {
+      minList = minsFor(draft.H);
+      buildWheel(minEl, minList, minList.indexOf(draft.M));
+    }
+    function updatePreview() {
+      previewEl.textContent = dayLabelOf(draft) + ' ' + pad2(draft.H) + ':' + pad2(draft.M);
+    }
+    function pickHour(idx) {
+      var H = hourList[clampInt(idx, 0, hourList.length - 1)];
+      if (H === draft.H) { markWheel(hourEl, hourList.indexOf(draft.H)); return; }
+      draft.H = H;
+      clampDraft();
+      markWheel(hourEl, hourList.indexOf(draft.H));
+      renderMins();
+      updatePreview();
+    }
+    function pickMin(idx) {
+      var M = minList[clampInt(idx, 0, minList.length - 1)];
+      if (M === draft.M) { markWheel(minEl, minList.indexOf(draft.M)); return; }
+      draft.M = M;
+      markWheel(minEl, minList.indexOf(draft.M));
+      updatePreview();
+    }
+    function bindWheel(el, onPick) {
+      var t = null;
+      el.addEventListener('scroll', function () {
+        clearTimeout(t);
+        t = setTimeout(function () { onPick(Math.round(el.scrollTop / ITEM_H)); }, 90);
+      });
+      el.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.wh-item') : null;
+        if (!b) return;
+        var i = +b.getAttribute('data-i');
+        el.scrollTop = i * ITEM_H;
+        onPick(i);
+      });
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        ev.preventDefault();
+        var cur = Math.round(el.scrollTop / ITEM_H);
+        var total = el.querySelectorAll('.wh-item').length;
+        var ni = clampInt(cur + (ev.key === 'ArrowDown' ? 1 : -1), 0, total - 1);
+        el.scrollTop = ni * ITEM_H;
+        onPick(ni);
+      });
+    }
+
+    renderDays();
+    renderHours();
+    renderMins();
+    updatePreview();
+    bindWheel(hourEl, pickHour);
+    bindWheel(minEl, pickMin);
+
+    daysEl.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-day]') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-day');
+      for (var i = 0; i < days.length; i++) {
+        if (days[i].key === key) { draft.y = days[i].y; draft.m = days[i].m; draft.d = days[i].d; }
+      }
+      clampDraft();
+      renderDays();
+      renderHours();
+      renderMins();
+      updatePreview();
+    });
+    backBtn.addEventListener('click', function () {
+      if (!busy) openQuickView();
+    });
+    saveBtn.addEventListener('click', function () {
+      if (busy) return;
+      errEl.textContent = '';
+      applyEditAt(wallFromMs(Date.UTC(draft.y, draft.m - 1, draft.d, draft.H, draft.M, 0)), errEl, [saveBtn]);
+    });
+    setTimeout(function () {
+      var w = document.getElementById('whHour');
+      if (w && !editMask.hidden) w.focus({ preventScroll: true });
+    }, 40);
+  }
+
+  /* ---------- 删除 ---------- */
+  function openDel(id, trigger) {
+    var rec = findRecent(id);
+    if (!rec) return;
+    deletingId = id;
+    delSummary.innerHTML = '<b>' + esc(absLabel(rec.at)) + '</b> · 量 <b>' + esc(AMOUNT_LABEL[rec.amount] || rec.amount) + '</b>';
+    openSheet(delMask, trigger);
+  }
+  delConfirm.addEventListener('click', function () {
+    if (busy || deletingId === null) return;
+    busy = true;
+    delConfirm.disabled = true;
+    var targetId = deletingId;
+    api('DELETE', '/api/bowel/' + targetId).then(function (d) {
+      busy = false;
+      delConfirm.disabled = false;
+      if (!d.ok) { closeSheet(delMask); showToast(d.error || '删除失败，请重试'); return; }
+      deletingId = null;
+      closeSheet(delMask);
+      applySummary(d.summary);
+      showToast('已删除这条记录');
+    });
+  });
+
+  /* ---------- 事件绑定 ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.amount-btn'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (busy) return;
+      var amount = btn.getAttribute('data-amount');
+      btn.classList.add('is-hit');
+      setTimeout(function () { btn.classList.remove('is-hit'); }, 260);
+      addRecord(amount);
+    });
+  });
+
+  listEl.addEventListener('click', function (ev) {
+    var editBtn = ev.target.closest ? ev.target.closest('[data-edit]') : null;
+    if (editBtn) { openEdit(+editBtn.getAttribute('data-edit'), editBtn); return; }
+    var delBtn = ev.target.closest ? ev.target.closest('[data-del]') : null;
+    if (delBtn) openDel(+delBtn.getAttribute('data-del'), delBtn);
+  });
+
+  [editMask, delMask].forEach(function (mask) {
+    mask.addEventListener('click', function (ev) {
+      if (ev.target === mask) { closeSheet(mask); return; }
+      var c = ev.target.closest ? ev.target.closest('[data-close]') : null;
+      if (c && mask.contains(c)) closeSheet(mask);
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    var activeMask = !editMask.hidden ? editMask : (!delMask.hidden ? delMask : null);
+    if (!activeMask) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeSheet(activeMask);
+      return;
+    }
+    if (ev.key === 'Tab') {
+      var items = focusables(activeMask);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* ---------- 启动 ---------- */
+  if (!INIT || !INIT.ok) {
+    heroEl.className = 'panel hero';
+    heroEl.innerHTML = '<div class="hero-top"><p class="eyebrow" id="heroLabel">上次排便</p></div>' +
+      '<div class="last-time is-empty">暂时读不到数据</div>' +
+      '<p class="last-meta"><span>请刷新页面重试；若仍不行，检查服务和数据库。</span></p>';
+    weekEl.innerHTML = '';
+    listEl.innerHTML = '<li class="list-err">数据加载失败，暂时无法查看最近记录。</li>';
+    return;
+  }
+  applySummary(INIT);
+})();
+</script>
+
+{% endif %}
+
+</body>
+</html>

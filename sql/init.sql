@@ -23,3 +23,11 @@ CREATE TABLE IF NOT EXISTS `app_setting` (
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`k`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='应用设置表（预产期、时段起始整点等）';
+
+CREATE TABLE IF NOT EXISTS `bowel_records` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `recorded_at` datetime NOT NULL COMMENT '排便发生时间（本地时间 +08:00）',
+  `amount` enum('small','medium','large') NOT NULL COMMENT '排便量：small=少 / medium=中 / large=多',
+  PRIMARY KEY (`id`),
+  KEY `idx_bowel_recorded_at` (`recorded_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='孕妈排便记录表（只存时间 + 量）';

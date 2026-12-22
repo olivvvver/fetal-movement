@@ -1,7 +1,7 @@
 """请求鉴权与登录 cookie 工具。"""
 from flask import jsonify, make_response, request
 
-from config import API_KEY
+from .config import API_KEY
 
 OPEN_PATHS = {
     "/", "/health", "/records", "/records/login", "/records/raw",

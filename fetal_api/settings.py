@@ -4,8 +4,8 @@ import datetime
 
 from flask import request
 
-from config import TZ_CN
-from db import get_conn
+from .config import TZ_CN
+from .db import get_conn
 
 
 # 早中晚时段设置：三个起始整点可调；上午起点同时是计数日起点（此前记录归前一天晚上）

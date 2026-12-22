@@ -1,7 +1,7 @@
 """MySQL 连接工具（所有模块共用）。"""
 import pymysql
 
-from config import DB_HOST, DB_PORT, DB_USER, DB_PASS, DB_NAME
+from .config import DB_HOST, DB_PORT, DB_USER, DB_PASS, DB_NAME
 
 
 def get_conn():

@@ -7,10 +7,10 @@ from flask import (
     Blueprint, request, jsonify, redirect, make_response, render_template,
 )
 
-from auth import set_cookie
-from config import API_KEY, TZ_CN, WEEKDAYS
-from db import get_conn
-from settings import (
+from .auth import set_cookie
+from .config import API_KEY, TZ_CN, WEEKDAYS
+from .db import get_conn
+from .settings import (
     DUE_KEY, SLOT_STARTS_KEY, calendar_bounds, default_slot_hours,
     get_due_date, get_slot_hours, gestation, make_slot_defs, now_cn,
     parse_hour_value, parse_iso_date, save_setting, slot_view,

@@ -217,7 +217,7 @@ gunicorn --workers 2 --threads 4 --bind "[::]:8899" app:app
 | `DB_USER` | 否 | `root` | MySQL 用户 |
 | `DB_NAME` | 否 | `fetal_movement` | 数据库名 |
 
-统计口径参数在 `movement.py` 顶部：`MERGE_GAP_SECONDS`、`SESSION_LIMIT_MINUTES`、`PASS_COUNT`；时段与预产期默认值在 `settings.py` 顶部。
+统计口径参数在 `fetal_api/movement.py` 顶部：`MERGE_GAP_SECONDS`、`SESSION_LIMIT_MINUTES`、`PASS_COUNT`；时段与预产期默认值在 `fetal_api/settings.py` 顶部。
 
 ---
 
@@ -384,7 +384,7 @@ CREATE TABLE `contraction_records` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宫缩记录表（只存开始/结束时间）';
 ```
 
-5-1-1 判定常量写在 `contraction.py` 顶部：`CONTRACTION_INTERVAL_SEC=300`、`CONTRACTION_DURATION_SEC=60`、`CONTRACTION_COUNT=10`，需要微调只改一处。
+5-1-1 判定常量写在 `fetal_api/contraction.py` 顶部：`CONTRACTION_INTERVAL_SEC=300`、`CONTRACTION_DURATION_SEC=60`、`CONTRACTION_COUNT=10`，需要微调只改一处。
 
 ---
 
@@ -393,13 +393,15 @@ CREATE TABLE `contraction_records` (
 ```
 fetal-api/
 ├── app.py                  # Flask 应用入口：注册蓝图、全局鉴权、/health
-├── config.py               # 环境变量（数据库、API_KEY）与 TZ / 星期常量
-├── db.py                   # MySQL 连接工具（get_conn）
-├── auth.py                 # 全局 API Key 鉴权、登录 cookie
-├── settings.py             # 应用设置、早中晚时段、预产期/孕周与通用请求工具
-├── movement.py             # 胎动记录：段涛口径统计、胎动 API、汇总/原始数据页路由
-├── bowel.py                # 排便记录：bowel_records 读写、API 与 /bowel 页面路由
-├── contraction.py          # 宫缩记录：5-1-1 统计、API 与 /contraction 页面路由
+├── fetal_api/              # 业务包
+│   ├── __init__.py         # 包说明
+│   ├── config.py           # 环境变量（数据库、API_KEY）与 TZ / 星期常量
+│   ├── db.py               # MySQL 连接工具（get_conn）
+│   ├── auth.py             # 全局 API Key 鉴权、登录 cookie
+│   ├── settings.py         # 应用设置、早中晚时段、预产期/孕周与通用请求工具
+│   ├── movement.py         # 胎动记录：段涛口径统计、胎动 API、汇总/原始数据页路由
+│   ├── bowel.py            # 排便记录：bowel_records 读写、API 与 /bowel 页面路由
+│   └── contraction.py      # 宫缩记录：5-1-1 统计、API 与 /contraction 页面路由
 ├── templates/
 │   ├── index.html         # 汇总页 + 登录页模板（含页面专属样式与记胎动脚本）
 │   ├── raw.html            # 原始数据页模板

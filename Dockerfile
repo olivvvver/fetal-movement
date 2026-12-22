@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY *.py /app/
+COPY app.py /app/app.py
+COPY fetal_api/ /app/fetal_api/
 COPY templates /app/templates
 
 EXPOSE 8899

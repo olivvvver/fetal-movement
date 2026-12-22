@@ -5,11 +5,11 @@
 """
 from flask import Flask, jsonify
 
-from auth import require_api_key
-from bowel import bp as bowel_bp
-from contraction import bp as contraction_bp
-from db import get_conn
-from movement import bp as movement_bp
+from fetal_api.auth import require_api_key
+from fetal_api.bowel import bp as bowel_bp
+from fetal_api.contraction import bp as contraction_bp
+from fetal_api.db import get_conn
+from fetal_api.movement import bp as movement_bp
 
 app = Flask(__name__)
 app.before_request(require_api_key)

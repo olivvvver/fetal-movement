@@ -5,10 +5,10 @@ from flask import (
     Blueprint, request, jsonify, redirect, make_response, render_template,
 )
 
-from auth import set_cookie
-from config import API_KEY, WEEKDAYS
-from db import get_conn
-from settings import (
+from .auth import set_cookie
+from .config import API_KEY, WEEKDAYS
+from .db import get_conn
+from .settings import (
     gestation, get_due_date, now_cn, parse_bowel_at, payload_from_request,
 )
 

@@ -22,7 +22,7 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-.app { padding-bottom: 72px; }
+.app { padding-bottom: 104px; }
 .top-actions { gap: 4px; }
 
 /* 1) 上次排便卡 */
@@ -239,7 +239,7 @@
 .del-copy { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
 .del-copy b { color: var(--ink); }
 
-.toast { bottom: calc(28px + env(safe-area-inset-bottom)); max-width: min(88vw, 420px); display: flex; align-items: center; gap: 8px; }
+.toast { bottom: calc(86px + env(safe-area-inset-bottom)); max-width: min(88vw, 420px); display: flex; align-items: center; gap: 8px; }
 .toast:not(.has-action) { display: block; }
 .toast.is-on { pointer-events: auto; }
 .toast.has-action { padding: 6px 6px 6px 16px; }
@@ -303,7 +303,6 @@
     </a>
     <div class="top-actions">
       {% if gest_label %}<span class="gest-chip" title="孕周跟随胎动页的预产期设置">{{ gest_label }}</span>{% endif %}
-      <a class="text-link" href="/records" aria-label="回到胎动记录">胎动记录</a>
     </div>
   </header>
 
@@ -1083,6 +1082,9 @@ window.__BOWEL_INIT__ = {{ (summary or {}) | tojson }};
   applySummary(INIT);
 })();
 </script>
+
+{% set active_tab = 'bowel' %}
+{% include "_tabbar.html" %}
 
 {% endif %}
 

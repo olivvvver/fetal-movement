@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F5">
+<title>宫缩记录</title>
+<script>
+(function () {
+  try {
+    var v = localStorage.getItem('fetal-theme');
+    var dark = v === 'dark' || (v !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) {}
+})();
+</script>
+<style>
+{% include "_tokens.css" %}
+
+/* ---------- 宫缩记录页专属样式（潮汐手记：计时呼吸 + 衬线数字 + 琥珀提醒） ---------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.app { padding-bottom: 104px; }
+.top-actions { gap: 2px; }
+.panel { margin-top: 14px; }
+.panel:first-of-type { margin-top: 0; }
+.pill-warn { background: var(--amber-soft); color: var(--amber-deep); }
+
+/* ① 计时卡 */
+.hero { padding: 18px 20px; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.hero-top .eyebrow { margin: 0; }
+.hero-title { margin: 2px 0 6px; font-family: var(--font-display); font-size: clamp(26px, 6.6vw, 32px); font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.hero-sub { margin: 0 0 16px; font-size: 12.5px; color: var(--ink-2); line-height: 1.65; }
+.btn-cta {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  width: 100%; min-height: 58px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--cta-bg); color: var(--cta-fg); font-size: 17px; font-weight: 800; letter-spacing: .02em;
+  box-shadow: 0 14px 28px -14px rgba(165, 47, 90, .65);
+  touch-action: manipulation;
+  transition: transform .15s var(--ease-out), box-shadow .15s ease, opacity .15s ease;
+}
+.btn-cta:hover { box-shadow: 0 16px 32px -12px rgba(165, 47, 90, .7); }
+.btn-cta:active { transform: scale(.98); }
+.btn-cta[disabled] { opacity: .55; pointer-events: none; }
+.btn-cta svg { width: 20px; height: 20px; flex: none; }
+.btn-cta.is-end { background: linear-gradient(135deg, #4B3A41 0%, #2E2228 100%); color: #FFF7F9; box-shadow: 0 14px 28px -16px rgba(46, 34, 40, .7); }
+:root[data-theme="dark"] .btn-cta.is-end { background: linear-gradient(135deg, #F5EEF0 0%, #D8C9CE 100%); color: #2B141C; }
+.hero-last { margin: 12px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.65; font-variant-numeric: tabular-nums; text-align: center; }
+.timer-wrap { position: relative; display: flex; align-items: center; justify-content: center; padding: 8px 0 12px; min-height: 104px; }
+.timer {
+  position: relative; z-index: 1; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(58px, 16vw, 76px); line-height: 1.05; letter-spacing: .01em;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.pulse {
+  position: absolute; left: 50%; top: 50%; width: 250px; height: 112px; margin: -56px 0 0 -125px;
+  border-radius: 999px; background: radial-gradient(ellipse, var(--rose-soft) 0%, transparent 70%);
+  pointer-events: none; animation: pulse 2.6s ease-out infinite; opacity: 0;
+}
+.pulse.p2 { animation-delay: 1.3s; }
+@keyframes pulse { 0% { transform: scale(.82); opacity: .85; } 100% { transform: scale(1.18); opacity: 0; } }
+.timer-meta { margin: 0 0 14px; text-align: center; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.timer-meta b { font-weight: 700; color: var(--ink); }
+.cancel-link { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 14px; border: 0; background: transparent; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.cancel-link:hover { color: var(--danger); background: var(--danger-soft); }
+
+/* ② 近 1 小时 */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; }
+.stat-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 10px; }
+.stat-cell:first-child { padding-left: 0; }
+.stat-cell + .stat-cell { border-left: 1px solid var(--line); }
+.stat-cell > span { font-size: 11.5px; font-weight: 600; color: var(--ink-3); line-height: 1.3; }
+.stat-cell b { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-cell b small { font-family: var(--font-sans); font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
+.stat-cell b.is-empty { color: var(--ink-3); opacity: .7; }
+.rule-box { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.rule-note { margin: 0; font-size: 12px; line-height: 1.7; color: var(--ink-3); }
+.rule-note b { color: var(--ink-2); font-weight: 700; }
+.rule-alert {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 13px; border-radius: 16px; background: var(--amber-soft);
+  border: 1px solid var(--amber); color: var(--amber-deep);
+}
+.rule-alert svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.rule-alert b { display: block; font-size: 13.5px; font-weight: 800; line-height: 1.5; margin-bottom: 2px; }
+.rule-alert p { margin: 0; font-size: 12px; line-height: 1.7; }
+.rule-alert .ra-note { opacity: .85; font-size: 11px; margin-top: 3px; }
+
+/* ③ 记录（按天分组） */
+.day-group { margin-top: 14px; }
+.day-group:first-child { margin-top: 0; }
+.day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px 6px; }
+.day-title { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.day-title b { font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.2; }
+.day-title span { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.day-count { font-size: 11.5px; font-weight: 700; color: var(--rose-deep); background: var(--rose-soft); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.cr-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.cr-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cr-time { display: flex; flex-direction: column; flex: none; width: 78px; }
+.cr-time b { font-family: var(--font-display); font-size: 18.5px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.cr-time i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; line-height: 1.35; }
+.cr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.dur-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-warm); font-size: 11.5px; font-weight: 700; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dur-chip i { width: 5px; height: 5px; border-radius: 50%; background: var(--rose); flex: none; }
+.int-txt { font-size: 11px; color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-acts { display: flex; align-items: center; flex: none; }
+.mini-icon { display: inline-grid; place-items: center; width: 42px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-3); transition: background .16s, color .16s; }
+.mini-icon:hover { background: var(--chip); color: var(--ink); }
+.mini-icon.del:hover { background: var(--danger-soft); color: var(--danger); }
+.mini-icon svg { width: 18px; height: 18px; }
+.load-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 12px; border-radius: 16px; border: 1px dashed var(--line-strong); background: transparent; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.load-more:hover { border-color: var(--rose); color: var(--rose-deep); background: var(--rose-tint); }
+.load-more[disabled] { opacity: .55; pointer-events: none; }
+.list-empty { margin: 0; padding: 6px 0 2px; font-size: 13px; color: var(--ink-3); line-height: 1.7; }
+.history-end { margin: 12px 0 0; text-align: center; }
+.foot-note { margin: 18px 6px 0; text-align: center; font-size: 11.5px; line-height: 1.7; color: var(--ink-3); }
+
+/* 弹层内字段与时间选择器 */
+.tp-preview { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; padding: 10px 14px; border-radius: 18px; background: var(--surface-warm); border: 1px solid var(--line); }
+.tp-preview-main { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-preview-sub { font-size: 12px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.field-list { display: flex; flex-direction: column; gap: 8px; }
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 54px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-warm); text-align: left; transition: border-color .14s, background .14s; }
+.field-row:hover { border-color: var(--rose); background: var(--rose-tint); }
+.field-row span { font-size: 13px; font-weight: 700; color: var(--ink-3); flex: none; }
+.field-row b { flex: 1; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.field-row i { font-style: normal; color: var(--ink-3); font-size: 16px; flex: none; }
+.quick-tip { margin: 10px 0 8px; font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+.quick-list { display: flex; flex-direction: column; gap: 7px; }
+.quick-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-warm); font-size: 14.5px; font-weight: 700; color: var(--ink); transition: border-color .14s, background .14s, transform .12s var(--ease-out); }
+.quick-row:hover { border-color: var(--rose); background: var(--rose-tint); }
+.quick-row:active { transform: scale(.985); }
+.quick-to { font-size: 12.5px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 10px; border-radius: 16px; border: 1px dashed var(--line-strong); background: transparent; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.tp-more:hover { border-color: var(--rose); color: var(--rose-deep); background: var(--rose-tint); }
+.back-link { display: inline-flex; align-items: center; min-height: 36px; margin: -4px 0 4px -4px; padding: 0 8px; border: 0; background: none; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--rose-deep); }
+.back-link:hover { background: var(--rose-soft); }
+.tp-days { display: flex; gap: 8px; flex-wrap: wrap; }
+.tp-day { flex: 1 1 0; min-width: 76px; min-height: 44px; padding: 0 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-warm); font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.tp-day.is-on { background: var(--rose-soft); border-color: var(--rose); color: var(--rose-deep); }
+.sec-label { display: block; margin: 10px 0 6px; font-size: 13px; font-weight: 700; }
+.wheel-wrap { display: flex; align-items: flex-start; justify-content: center; gap: 8px; margin: 10px 0 0; }
+.wheel-col { position: relative; width: 106px; }
+.wheel-band { position: absolute; top: 66px; left: 0; right: 0; height: 44px; border-radius: 14px; background: var(--rose-soft); pointer-events: none; }
+.wh { position: relative; z-index: 1; height: 176px; overflow-y: auto; scroll-snap-type: y mandatory; outline: none; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24%, #000 76%, transparent 100%); }
+.wh::-webkit-scrollbar { display: none; }
+.wh:focus-visible { box-shadow: 0 0 0 2px var(--rose); border-radius: 14px; }
+.wh-pad { height: 66px; }
+.wh-item { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; border: 0; background: transparent; scroll-snap-align: center; font-family: var(--font-display); font-size: 21px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; transition: color .12s, font-size .12s; }
+.wh-item.is-on { color: var(--rose-deep); font-weight: 700; font-size: 26px; }
+.wheel-sep { height: 176px; display: flex; align-items: center; font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--ink-2); }
+.wheel-lbls { display: flex; justify-content: center; gap: 8px; }
+.wheel-lbls span { width: 106px; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.sheet-actions { display: flex; gap: 10px; margin-top: 12px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border: 1px solid transparent; border-radius: 999px; font-size: 14px; font-weight: 700; flex: 1; transition: transform .15s var(--ease-out), background .15s; }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--cta-bg); color: var(--cta-fg); box-shadow: 0 10px 22px -12px rgba(165, 47, 90, .6); }
+.btn.ghost { background: var(--surface-warm); color: var(--ink-2); border-color: var(--line); }
+.btn.danger { background: var(--danger); color: #FFFFFF; }
+:root[data-theme="dark"] .btn.danger { color: #2B141C; }
+.btn.block { width: 100%; flex: none; margin-top: 10px; }
+.del-copy { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.del-copy b { color: var(--ink); }
+.sheet-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; padding: 11px 13px; border-radius: 16px; background: var(--surface-warm); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sheet-summary b { color: var(--ink); font-weight: 700; }
+
+/* Toast */
+.toast { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 260; max-width: min(90vw, 440px); transform: translate(-50%, 12px); padding: 10px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-align: center; box-shadow: 0 10px 28px rgba(0, 0, 0, .22); opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s var(--ease-out); display: flex; align-items: center; gap: 8px; }
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+:root[data-theme="dark"] .toast { background: #F5EEF0; color: #241A1E; }
+.toast:not(.has-action) { padding: 10px 16px; display: block; }
+.toast.has-action { padding: 6px 6px 6px 16px; }
+.toast-act { border: 0; background: transparent; color: #FFC9DA; font-size: 12.5px; font-weight: 800; min-height: 36px; padding: 0 12px; border-radius: 999px; flex: none; }
+.toast-act:hover { background: rgba(255, 255, 255, .14); }
+:root[data-theme="dark"] .toast-act { color: #9E2E55; }
+
+@media (max-width: 400px) {
+  .app { padding-left: 14px; padding-right: 14px; }
+  .panel { padding: 16px 14px; border-radius: 22px; }
+  .hero { padding: 16px; }
+  .brand-name { font-size: 15.5px; }
+  .gest-chip { padding: 2px 8px; }
+  .stat-cell { padding: 0 8px; }
+  .stat-cell b { font-size: 18.5px; }
+  .cr-time { width: 72px; }
+  .mini-icon { width: 40px; }
+}
+@media (max-width: 335px) {
+  .gest-chip { display: none; }
+  .brand-name { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+
+{% if not authed %}
+
+<div class="login-wrap">
+  <section class="login-card panel" aria-labelledby="loginTitle">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="52" height="52" viewBox="0 0 52 52"><rect class="bm-bg" x="0" y="0" width="52" height="52" rx="18"/><rect x="14.5" y="21" width="5.5" height="12" rx="2.75"/><rect x="23.25" y="13.5" width="5.5" height="25" rx="2.75"/><rect x="32" y="18" width="5.5" height="17" rx="2.75"/></svg>
+    </span>
+    <h1 id="loginTitle">宫缩记录</h1>
+    <p>请输入访问令牌，查看宫缩计时与记录。</p>
+    <form method="post" action="/contraction/login">
+      <label for="loginKey">访问令牌</label>
+      <input id="loginKey" name="key" type="password" autocomplete="current-password" placeholder="粘贴 API 令牌" required autofocus>
+      <button type="submit" class="btn primary">查看记录</button>
+    </form>
+    {% if error %}<div class="form-err" role="alert">{{ error }}</div>{% endif %}
+    <p class="login-foot">令牌只保存在这台设备里，和胎动 / 排便记录共用同一个。</p>
+  </section>
+</div>
+
+{% else %}
+
+<main class="app">
+  <h1 class="sr-only">宫缩记录</h1>
+  <header class="top">
+    <a class="brand" href="/contraction" aria-label="宫缩记录 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 34 34"><rect class="bm-bg" x="0" y="0" width="34" height="34" rx="12"/><rect x="9.5" y="14" width="3.6" height="8" rx="1.8"/><rect x="15.2" y="9" width="3.6" height="16" rx="1.8"/><rect x="20.9" y="12" width="3.6" height="11" rx="1.8"/></svg>
+      </span>
+      <span class="brand-name">宫缩记录</span>
+    </a>
+    <div class="top-actions">
+      {% if gest_label %}<span class="gest-chip" title="孕周跟随胎动页的预产期设置">{{ gest_label }}</span>{% endif %}
+    </div>
+  </header>
+
+  {% if error %}<div class="panel form-err" role="alert">{{ error }}</div>{% endif %}
+
+  <!-- ① 宫缩计时卡 -->
+  <section class="panel hero" id="hero" aria-labelledby="heroLabel"></section>
+
+  <!-- ② 近 1 小时 -->
+  <section class="panel" aria-labelledby="statTitle">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">频次</p>
+        <h2 class="panel-title" id="statTitle">近 1 小时</h2>
+      </div>
+      <span class="soft-note" style="text-align:right">只统计已结束的宫缩<br>间隔按开始到开始</span>
+    </div>
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="rule-box" id="ruleBox"></div>
+  </section>
+
+  <!-- ③ 记录（按天分组） -->
+  <section class="panel" aria-labelledby="histTitle">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">回看</p>
+        <h2 class="panel-title" id="histTitle">记录</h2>
+      </div>
+      <span class="soft-note" style="text-align:right">按天分组<br>每次加载 3 天</span>
+    </div>
+    <div id="history" aria-live="polite"></div>
+    <button type="button" class="load-more" id="loadMore" data-act="load-more">加载更早的记录</button>
+    <p class="soft-note history-end" id="historyEnd" hidden>已经到最早的记录了</p>
+  </section>
+
+  <p class="foot-note">宫缩计时仅为个人记录参考，不能替代医生判断。<br>出现规律宫缩、见红、破水或胎动异常，请及时就医。</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet-mask" id="sheetMask" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+</div>
+
+<script>
+window.__CONTRACTION_INIT__ = {{ (summary or {}) | tojson }};
+</script>
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 时间工具（按墙上时钟解析服务端时间，不受手机时区干扰） ================= */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseWall(str) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(str || ''));
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  }
+  function wallFromMs(ms) {
+    var d = new Date(ms);
+    var o = { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), H: d.getUTCHours(), M: d.getUTCMinutes(), S: d.getUTCSeconds() };
+    o.day = Date.UTC(o.y, o.m - 1, o.d);
+    return o;
+  }
+  function fmtWall(ms) {
+    var t = wallFromMs(ms);
+    return t.y + '-' + pad2(t.m) + '-' + pad2(t.d) + ' ' + pad2(t.H) + ':' + pad2(t.M) + ':' + pad2(t.S);
+  }
+  function hm(t) { return pad2(t.H) + ':' + pad2(t.M); }
+  function hms(t) { return hm(t) + ':' + pad2(t.S); }
+  function ymdOf(t) { return t.y + '-' + pad2(t.m) + '-' + pad2(t.d); }
+  var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  function weekdays(t) { return WEEK[new Date(t.day).getUTCDay()]; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function floorMin(ms) { return Math.floor(ms / 60000) * 60000; }
+  function fmtDur(sec) {
+    if (sec === null || sec === undefined) return '—';
+    sec = Math.round(sec);
+    if (sec < 60) return sec + ' 秒';
+    if (sec < 3600) { var m1 = Math.floor(sec / 60), r1 = sec % 60; return r1 ? m1 + ' 分 ' + r1 + ' 秒' : m1 + ' 分'; }
+    if (sec < 86400 * 2) { var h1 = Math.floor(sec / 3600), m2 = Math.floor((sec % 3600) / 60); return m2 ? h1 + ' 小时 ' + m2 + ' 分' : h1 + ' 小时'; }
+    var d1 = Math.floor(sec / 86400), h2 = Math.floor((sec % 86400) / 3600); return h2 ? d1 + ' 天 ' + h2 + ' 小时' : d1 + ' 天';
+  }
+  function fmtTimer(sec) { sec = Math.max(0, Math.floor(sec)); return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60); }
+  function intervalText(sec) {
+    if (sec === null || sec === undefined) return '首次记录';
+    if (sec > 21600) return '间隔较久';
+    return '间隔 ' + fmtDur(sec);
+  }
+
+  /* ================= 状态 ================= */
+  var INIT = window.__CONTRACTION_INIT__ || {};
+  var S = {
+    nowMs: parseWall(INIT.now) || Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), new Date().getHours(), new Date().getMinutes(), new Date().getSeconds()),
+    syncAt: Date.now(),
+    ongoing: INIT.ongoing || null,
+    last_completed: INIT.last_completed || null,
+    recent_1h: INIT.recent_1h || { count: 0, avg_interval_sec: null, avg_duration_sec: null, meets_511: false },
+    days: INIT.days || [],
+    has_more: !!INIT.has_more,
+    sheet: null, toastTimer: null, busy: false
+  };
+  function nowMs() { return S.nowMs + (Date.now() - S.syncAt); }
+  function todayMs() { return wallFromMs(nowMs()).day; }
+  function dayLabelOf(t) {
+    var off = Math.round((todayMs() - Date.UTC(t.y, t.m - 1, t.d)) / 86400000);
+    if (off === 0) return '今天';
+    if (off === 1) return '昨天';
+    if (off === 2) return '前天';
+    return t.m + ' 月 ' + t.d + ' 日';
+  }
+  function absLabel(ms) { var t = wallFromMs(ms); return dayLabelOf(t) + ' ' + hm(t); }
+  function agoLabel(ms) {
+    var s = Math.max(0, Math.floor((nowMs() - ms) / 1000));
+    if (s < 60) return '刚刚';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' 分钟前';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    return Math.floor(h / 24) + ' 天前';
+  }
+
+  /* ================= 接口 ================= */
+  function api(method, path, body) {
+    var opt = { method: method, credentials: 'same-origin', headers: {} };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) {
+      return r.json().then(function (d) { return { status: r.status, data: d }; });
+    }).catch(function () { return { status: 0, data: { ok: false, error: '网络异常，请稍后重试' } }; });
+  }
+  function applySummary(s) {
+    if (!s || !s.ok) return;
+    S.nowMs = parseWall(s.now) || S.nowMs;
+    S.syncAt = Date.now();
+    S.ongoing = s.ongoing || null;
+    S.last_completed = s.last_completed || null;
+    S.recent_1h = s.recent_1h || S.recent_1h;
+    S.days = s.days || [];
+    S.has_more = !!s.has_more;
+    renderAll();
+  }
+
+  /* ================= DOM ================= */
+  var heroEl = document.getElementById('hero');
+  var statEl = document.getElementById('statGrid');
+  var ruleEl = document.getElementById('ruleBox');
+  var histEl = document.getElementById('history');
+  var loadMoreEl = document.getElementById('loadMore');
+  var endEl = document.getElementById('historyEnd');
+  var toastEl = document.getElementById('toast');
+  var maskEl = document.getElementById('sheetMask');
+  var sheetEl = document.getElementById('sheet');
+
+  /* ================= Toast ================= */
+  function hideToast() { clearTimeout(S.toastTimer); toastEl.classList.remove('is-on', 'has-action'); toastEl.innerHTML = ''; }
+  function showToast(msg, actLabel, onAct) {
+    clearTimeout(S.toastTimer);
+    toastEl.classList.toggle('has-action', !!actLabel);
+    toastEl.innerHTML = '<span>' + esc(msg) + '</span>' + (actLabel ? '<button type="button" class="toast-act" id="toastAct">' + esc(actLabel) + '</button>' : '');
+    toastEl.classList.add('is-on');
+    if (actLabel) {
+      document.getElementById('toastAct').addEventListener('click', function () { hideToast(); onAct(); });
+    }
+    S.toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, actLabel ? 5000 : 2600);
+  }
+
+  /* ================= 渲染：计时卡 ================= */
+  function elapsedSec() {
+    if (!S.ongoing) return 0;
+    return Math.max(0, (nowMs() - parseWall(S.ongoing.started_at)) / 1000);
+  }
+  function renderHero() {
+    var html;
+    if (S.ongoing) {
+      var st = wallFromMs(parseWall(S.ongoing.started_at));
+      html =
+        '<div class="hero-top"><p class="eyebrow" id="heroLabel">宫缩计时</p><span class="pill pill-active"><i class="pill-dot"></i>计时中</span></div>' +
+        '<div class="timer-wrap"><span class="pulse" aria-hidden="true"></span><span class="pulse p2" aria-hidden="true"></span>' +
+          '<div class="timer" id="heroTimer" role="timer" aria-live="off">' + fmtTimer(elapsedSec()) + '</div></div>' +
+        '<p class="timer-meta">开始于 <b>' + hms(st) + '</b></p>' +
+        '<button type="button" class="btn-cta is-end" data-act="end">' +
+          '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/></svg>宫缩结束</button>' +
+        '<button type="button" class="cancel-link" data-act="cancel-ongoing">取消这次</button>';
+    } else {
+      var last = S.last_completed;
+      var lastLine;
+      if (last) {
+        var gap = (last.interval_sec !== null && last.interval_sec <= 21600) ? ' · 间隔 ' + fmtDur(last.interval_sec) : '';
+        lastLine = '上次宫缩 · ' + agoLabel(parseWall(last.ended_at)) + '结束 · 持续 ' + fmtDur(last.duration_sec) + gap;
+      } else {
+        lastLine = '还没有宫缩记录；宫缩来时点上面的「宫缩开始」';
+      }
+      html =
+        '<div class="hero-top"><p class="eyebrow" id="heroLabel">宫缩计时</p><span class="pill pill-none"><i class="pill-dot"></i>待开始</span></div>' +
+        '<h2 class="hero-title">宫缩来时，点开始</h2>' +
+        '<p class="hero-sub">结束时再点一下，自动记下持续时长与间隔。</p>' +
+        '<button type="button" class="btn-cta" data-act="start">' +
+          '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>宫缩开始</button>' +
+        '<p class="hero-last">' + esc(lastLine) + '</p>';
+    }
+    heroEl.innerHTML = html;
+  }
+  setInterval(function () {
+    if (!S.ongoing) return;
+    var el = document.getElementById('heroTimer');
+    if (el) el.textContent = fmtTimer(elapsedSec());
+  }, 250);
+
+  /* ================= 渲染：近 1 小时 ================= */
+  function renderStats() {
+    var s = S.recent_1h;
+    var cells = [
+      '<div class="stat-cell"><span>宫缩次数</span><b>' + s.count + '<small>次</small></b></div>',
+      '<div class="stat-cell"><span>平均间隔</span><b' + (s.avg_interval_sec === null ? ' class="is-empty"' : '') + '>' + (s.avg_interval_sec === null ? '—' : fmtDur(s.avg_interval_sec)) + '</b></div>',
+      '<div class="stat-cell"><span>平均持续</span><b' + (s.avg_duration_sec === null ? ' class="is-empty"' : '') + '>' + (s.avg_duration_sec === null ? '—' : fmtDur(s.avg_duration_sec)) + '</b></div>'
+    ];
+    statEl.innerHTML = cells.join('');
+    if (s.meets_511) {
+      ruleEl.innerHTML =
+        '<div class="rule-alert" role="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5L22 20H2z" stroke-linejoin="round"/><path d="M12 10v4.2M12 17.2v.2"/></svg>' +
+          '<div><b>符合 5-1-1，请及时联系医生或前往医院</b>' +
+          '<p>近 1 小时宫缩 ' + s.count + ' 次，平均间隔 ' + fmtDur(s.avg_interval_sec) + '、平均持续 ' + fmtDur(s.avg_duration_sec) +
+          '。见红、破水、胎动异常请立即就医。</p>' +
+          '<p class="ra-note">仅为个人计时参考，不能替代医生判断。</p></div>' +
+        '</div>';
+    } else {
+      ruleEl.innerHTML = '<p class="rule-note"><b>5-1-1 参考</b>：宫缩每 5 分钟一次、每次约 1 分钟、持续 1 小时 → 联系医生 / 入院。仅为个人记录参考，不能替代医生判断。</p>';
+    }
+  }
+
+  /* ================= 渲染：记录（按天分组） ================= */
+  function pencilSvg() { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4.2L19.6 8.6a1.8 1.8 0 0 0 0-2.6l-1.6-1.6a1.8 1.8 0 0 0-2.6 0L4 15.8V20z"/><path d="M13.6 6.2l4.2 4.2"/></svg>'; }
+  function trashSvg() { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.9 12.1c.1 1 .9 1.9 2 1.9h5.2c1.1 0 1.9-.9 2-1.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>'; }
+
+  function renderHistory() {
+    if (!S.days.length) {
+      histEl.innerHTML = '<p class="list-empty">还没有宫缩记录。宫缩来时点上面的「宫缩开始」。</p>';
+      loadMoreEl.hidden = true;
+      endEl.hidden = true;
+      return;
+    }
+    var html = '';
+    S.days.forEach(function (g) {
+      var rows = '';
+      g.records.forEach(function (r) {
+        var st = wallFromMs(parseWall(r.started_at)), en = wallFromMs(parseWall(r.ended_at));
+        rows +=
+          '<li class="cr-row">' +
+            '<div class="cr-time"><b>' + hm(st) + '</b><i>→ ' + hm(en) + '</i></div>' +
+            '<div class="cr-info"><span class="dur-chip"><i aria-hidden="true"></i>持续 ' + fmtDur(r.duration_sec) + '</span>' +
+              '<span class="int-txt">' + intervalText(r.interval_sec) + '</span></div>' +
+            '<div class="cr-acts">' +
+              '<button type="button" class="mini-icon" data-act="edit" data-id="' + r.id + '" aria-label="修改 ' + hm(st) + ' 这条宫缩" title="改时间">' + pencilSvg() + '</button>' +
+              '<button type="button" class="mini-icon del" data-act="del" data-id="' + r.id + '" aria-label="删除 ' + hm(st) + ' 这条宫缩" title="删除">' + trashSvg() + '</button>' +
+            '</div>' +
+          '</li>';
+      });
+      html +=
+        '<section class="day-group" aria-label="' + esc(g.label) + '">' +
+          '<div class="day-head"><div class="day-title"><b>' + esc(g.label) + '</b><span>' + esc(g.sub) + '</span></div>' +
+            '<span class="day-count">' + g.count + ' 次</span></div>' +
+          '<ul class="cr-list">' + rows + '</ul>' +
+        '</section>';
+    });
+    histEl.innerHTML = html;
+    loadMoreEl.hidden = !S.has_more;
+    endEl.hidden = S.has_more;
+  }
+
+  function renderAll() { renderHero(); renderStats(); renderHistory(); }
+
+  /* ================= 弹层 ================= */
+  function openSheet(sheet) {
+    hideToast();
+    S.sheet = sheet;
+    maskEl.hidden = false;
+    document.body.classList.add('modal-open');
+    renderSheet();
+    setTimeout(function () {
+      var pref = sheetEl.querySelector('[data-autofocus]') || sheetEl.querySelector('.sheet-close') || sheetEl.querySelector('button');
+      if (pref && !maskEl.hidden) pref.focus();
+    }, 40);
+  }
+  function closeSheet() {
+    if (maskEl.hidden) return;
+    S.sheet = null;
+    maskEl.hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+  function getRec(id) {
+    for (var i = 0; i < S.days.length; i++) {
+      for (var j = 0; j < S.days[i].records.length; j++) {
+        if (S.days[i].records[j].id === id) return S.days[i].records[j];
+      }
+    }
+    return null;
+  }
+  function sheetHeadHtml(eyebrow, title) {
+    return '<div class="grip" aria-hidden="true"></div>' +
+      '<div class="sheet-head"><div><p class="eyebrow">' + eyebrow + '</p><h2 id="sheetTitle">' + title + '</h2></div>' +
+      '<button type="button" class="sheet-close" data-act="close-sheet" aria-label="关闭">×</button></div>';
+  }
+  function sheetEditHtml(rec) {
+    var st = wallFromMs(parseWall(rec.started_at)), en = wallFromMs(parseWall(rec.ended_at));
+    return sheetHeadHtml('修改记录', '宫缩记录') +
+      '<p class="sheet-summary"><b>' + hm(st) + ' → ' + hm(en) + '</b> · 持续 ' + fmtDur(rec.duration_sec) + '</p>' +
+      '<div class="field-list">' +
+        '<button type="button" class="field-row" data-act="pick-field" data-field="started_at"><span>开始</span><b>' + absLabel(parseWall(rec.started_at)) + '</b><i aria-hidden="true">›</i></button>' +
+        '<button type="button" class="field-row" data-act="pick-field" data-field="ended_at"><span>结束</span><b>' + absLabel(parseWall(rec.ended_at)) + '</b><i aria-hidden="true">›</i></button>' +
+      '</div>' +
+      '<p class="quick-tip">改时间按分钟设置（秒按 00 记）；改完立即保存，5 秒内可撤销。</p>' +
+      '<div class="sheet-actions"><button type="button" class="btn ghost" data-act="close-sheet">关闭</button></div>';
+  }
+
+  /* ---- 时间选择器（A 快捷补录 + B 双列滚轮，沿用排便页定稿） ---- */
+  var QUICK = [
+    { label: '此刻', mins: 0 }, { label: '10 分钟前', mins: 10 },
+    { label: '30 分钟前', mins: 30 }, { label: '1 小时前', mins: 60 },
+    { label: '2 小时前', mins: 120 }, { label: '昨天此刻', mins: 1440 }
+  ];
+  function quickTarget(p) { return floorMin(nowMs()) - (p.mins || 0) * 60000; }
+  function fieldLabelOf(field) { return field === 'started_at' ? '开始' : '结束'; }
+  function validateField(sheet, candidateMs) {
+    var rec = getRec(sheet.recId);
+    if (!rec) return '记录不存在';
+    if (candidateMs > nowMs() + 59999) return '时间不能晚于现在';
+    if (sheet.field === 'started_at' && candidateMs >= parseWall(rec.ended_at)) return '开始要早于结束（' + hm(wallFromMs(parseWall(rec.ended_at))) + '）';
+    if (sheet.field === 'ended_at' && candidateMs <= parseWall(rec.started_at)) return '结束要晚于开始（' + hm(wallFromMs(parseWall(rec.started_at))) + '）';
+    return '';
+  }
+  function applyField(recId, field, candidateMs, errElId) {
+    if (S.busy) return;
+    S.busy = true;
+    var rec = getRec(recId);
+    var prev = rec[field];
+    api('PATCH', '/api/contraction/' + recId, (field === 'started_at' ? { started_at: fmtWall(candidateMs) } : { ended_at: fmtWall(candidateMs) }))
+      .then(function (res) {
+        S.busy = false;
+        if (!res.data.ok) {
+          var err = document.getElementById(errElId);
+          if (err) err.textContent = res.data.error || '保存失败';
+          else showToast(res.data.error || '保存失败');
+          return;
+        }
+        closeSheet();
+        applySummary(res.data.summary);
+        showToast('已改到 ' + fieldLabelOf(field) + ' ' + absLabel(candidateMs), '撤销', function () {
+          var body = field === 'started_at' ? { started_at: prev } : { ended_at: prev };
+          return api('PATCH', '/api/contraction/' + recId, body).then(function (r2) {
+            if (r2.data.ok) { applySummary(r2.data.summary); showToast('已撤销'); }
+            else showToast(r2.data.error || '撤销失败');
+          });
+        });
+      });
+  }
+  function sheetQuickHtml(sheet) {
+    var rec = getRec(sheet.recId);
+    var cur = parseWall(rec[sheet.field]);
+    var fl = fieldLabelOf(sheet.field);
+    var rows = QUICK.map(function (p, i) {
+      var t = wallFromMs(quickTarget(p));
+      return '<button type="button" class="quick-row" data-act="quick" data-q="' + i + '">' +
+        '<span>' + p.label + '</span><span class="quick-to">' + dayLabelOf(t) + ' ' + hm(t) + '</span></button>';
+    }).join('');
+    return sheetHeadHtml('修改' + fl + '时间', '改' + fl + '时间') +
+      '<button type="button" class="back-link" data-act="pick-field" data-field="' + sheet.field + '" data-back="1">← 返回</button>' +
+      '<div class="tp-preview"><div class="tp-preview-main">' + absLabel(cur) + '</div><div class="tp-preview-sub">' + fl + '时间</div></div>' +
+      '<div class="quick-list">' + rows + '</div>' +
+      '<p class="form-err" id="sheetErr" role="alert"></p>' +
+      '<button type="button" class="tp-more" data-act="wheel">其他时间…（自己挑）</button>';
+  }
+  function daysData(origMs) {
+    var arr = [];
+    function push(t, label) {
+      var key = ymdOf(t);
+      for (var i = 0; i < arr.length; i++) if (arr[i].key === key) return;
+      arr.push({ key: key, y: t.y, m: t.m, d: t.d, label: label || t.label || '' });
+    }
+    for (var off = 0; off <= 2; off++) {
+      var ms = todayMs() - off * 86400000;
+      var d = wallFromMs(ms);
+      d.label = off === 0 ? '今天' : (off === 1 ? '昨天' : '前天');
+      push(d);
+    }
+    var o = wallFromMs(origMs);
+    var inRecent = false;
+    for (var k = 0; k < arr.length; k++) if (arr[k].y === o.y && arr[k].m === o.m && arr[k].d === o.d) inRecent = true;
+    if (!inRecent) push({ y: o.y, m: o.m, d: o.d }, o.m + ' 月 ' + o.d + ' 日');
+    return arr;
+  }
+  var ITEM_H = 44;
+  function clampInt(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function sheetWheelHtml(sheet) {
+    var rec = getRec(sheet.recId);
+    var fl = fieldLabelOf(sheet.field);
+    var days = daysData(parseWall(rec[sheet.field]));
+    var o = wallFromMs(parseWall(rec[sheet.field]));
+    var w = sheet.w;
+    if (!w) {
+      w = sheet.w = { y: o.y, m: o.m, d: o.d, H: o.H, M: Math.floor(o.M / 5) * 5 };
+      var nowT = wallFromMs(nowMs());
+      if (w.y === nowT.y && w.m === nowT.m && w.d === nowT.d) {
+        if (w.H > nowT.H) { w.H = nowT.H; w.M = Math.floor(nowT.M / 5) * 5; }
+        else if (w.H === nowT.H && w.M > nowT.M) w.M = Math.floor(nowT.M / 5) * 5;
+      }
+    }
+    var dh = '';
+    days.forEach(function (d) {
+      var on = d.y === w.y && d.m === w.m && d.d === w.d;
+      dh += '<button type="button" class="tp-day' + (on ? ' is-on' : '') + '" data-act="w-day" data-key="' + d.key + '" aria-pressed="' + on + '">' + d.label + '</button>';
+    });
+    return sheetHeadHtml('修改' + fl + '时间', '改' + fl + '时间') +
+      '<button type="button" class="back-link" data-act="wheel-back">← 快捷选项</button>' +
+      '<div class="tp-preview"><div class="tp-preview-main" id="wheelPreview"></div><div class="tp-preview-sub">' + fl + '时间</div></div>' +
+      '<span class="sec-label">哪天</span>' +
+      '<div class="tp-days" id="wDays">' + dh + '</div>' +
+      '<div class="wheel-wrap">' +
+        '<div class="wheel-col"><div class="wheel-band" aria-hidden="true"></div><div class="wh" id="whHour" tabindex="0" role="listbox" aria-label="小时"></div></div>' +
+        '<div class="wheel-sep" aria-hidden="true">:</div>' +
+        '<div class="wheel-col"><div class="wheel-band" aria-hidden="true"></div><div class="wh" id="whMin" tabindex="0" role="listbox" aria-label="分钟"></div></div>' +
+      '</div>' +
+      '<div class="wheel-lbls" aria-hidden="true"><span>小时</span><span>分钟</span></div>' +
+      '<p class="form-err" id="wheelErr" role="alert"></p>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn ghost" data-act="close-sheet">取消</button>' +
+        '<button type="button" class="btn primary" data-act="w-save">保存</button>' +
+      '</div>';
+  }
+  function afterWheelMounted(sheet) {
+    var w = sheet.w;
+    var hourEl = document.getElementById('whHour');
+    var minEl = document.getElementById('whMin');
+    var prevEl = document.getElementById('wheelPreview');
+    var errEl = document.getElementById('wheelErr');
+    var days = daysData(parseWall(getRec(sheet.recId)[sheet.field]));
+    if (!hourEl || !w) return;
+    var nowT = wallFromMs(nowMs());
+    function isToday() { return w.y === nowT.y && w.m === nowT.m && w.d === nowT.d; }
+    function maxH() { return isToday() ? nowT.H : 23; }
+    function minsFor(H) {
+      var max = 55;
+      if (isToday() && H === nowT.H) max = Math.floor(nowT.M / 5) * 5;
+      var arr = [];
+      for (var m = 0; m <= max; m += 5) arr.push(m);
+      return arr;
+    }
+    function clampW() {
+      w.H = Math.min(w.H, maxH());
+      var ml = minsFor(w.H);
+      if (ml.indexOf(w.M) === -1) w.M = ml[ml.length - 1];
+    }
+    clampW();
+    var hourList = [], minList = [];
+    function build(el, list, sel) {
+      var html = '<div class="wh-pad"></div>';
+      list.forEach(function (v, i) {
+        html += '<button type="button" class="wh-item' + (i === sel ? ' is-on' : '') + '" data-i="' + i + '">' + pad2(v) + '</button>';
+      });
+      html += '<div class="wh-pad"></div>';
+      el.innerHTML = html;
+      el.scrollTop = sel * ITEM_H;
+    }
+    function mark(el, sel) {
+      Array.prototype.forEach.call(el.querySelectorAll('.wh-item'), function (b, i) { b.classList.toggle('is-on', i === sel); });
+    }
+    function renderHours() { hourList = []; for (var h = 0; h <= maxH(); h++) hourList.push(h); build(hourEl, hourList, hourList.indexOf(w.H)); }
+    function renderMins() { minList = minsFor(w.H); build(minEl, minList, minList.indexOf(w.M)); }
+    function updatePreview() {
+      var t = { y: w.y, m: w.m, d: w.d };
+      prevEl.textContent = dayLabelOf(t) + ' ' + pad2(w.H) + ':' + pad2(w.M);
+    }
+    function pickHour(i) {
+      var H = hourList[clampInt(i, 0, hourList.length - 1)];
+      if (H === w.H) { mark(hourEl, hourList.indexOf(w.H)); return; }
+      w.H = H; clampW(); mark(hourEl, hourList.indexOf(w.H)); renderMins(); updatePreview();
+    }
+    function pickMin(i) {
+      var M = minList[clampInt(i, 0, minList.length - 1)];
+      if (M === w.M) { mark(minEl, minList.indexOf(w.M)); return; }
+      w.M = M; mark(minEl, minList.indexOf(M)); updatePreview();
+    }
+    function bind(el, onPick) {
+      var timer = null;
+      el.addEventListener('scroll', function () { clearTimeout(timer); timer = setTimeout(function () { onPick(Math.round(el.scrollTop / ITEM_H)); }, 90); });
+      el.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.wh-item') : null;
+        if (!b) return;
+        var i = +b.getAttribute('data-i');
+        el.scrollTop = i * ITEM_H;
+        onPick(i);
+      });
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        ev.preventDefault();
+        var cur = Math.round(el.scrollTop / ITEM_H);
+        var total = el.querySelectorAll('.wh-item').length;
+        var ni = clampInt(cur + (ev.key === 'ArrowDown' ? 1 : -1), 0, total - 1);
+        el.scrollTop = ni * ITEM_H;
+        onPick(ni);
+      });
+    }
+    renderHours(); renderMins(); updatePreview();
+    bind(hourEl, pickHour); bind(minEl, pickMin);
+    var daysEl = document.getElementById('wDays');
+    daysEl.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-act="w-day"]') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-key');
+      for (var i = 0; i < days.length; i++) {
+        if (days[i].key === key) { w.y = days[i].y; w.m = days[i].m; w.d = days[i].d; }
+      }
+      clampW();
+      Array.prototype.forEach.call(daysEl.querySelectorAll('.tp-day'), function (x) {
+        var on = x.getAttribute('data-key') === key;
+        x.classList.toggle('is-on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderHours(); renderMins(); updatePreview();
+      if (errEl) errEl.textContent = '';
+    });
+    setTimeout(function () { if (!maskEl.hidden) hourEl.focus({ preventScroll: true }); }, 40);
+  }
+  function sheetConfirmHtml(rec, isCancelOngoing) {
+    if (isCancelOngoing) {
+      var st = wallFromMs(parseWall(S.ongoing.started_at));
+      return sheetHeadHtml('取消计时', '取消这次宫缩？') +
+        '<p class="sheet-summary"><b>开始于 ' + hms(st) + '</b> · 已计时 ' + fmtTimer(elapsedSec()) + '</p>' +
+        '<p class="del-copy">取消后这次计时<b>不会保存</b>，也不会进入记录。</p>' +
+        '<div class="sheet-actions">' +
+          '<button type="button" class="btn ghost" data-act="close-sheet">继续计时</button>' +
+          '<button type="button" class="btn danger" data-act="confirm-cancel-ongoing">取消这次</button>' +
+        '</div>';
+    }
+    var s = wallFromMs(parseWall(rec.started_at)), e = wallFromMs(parseWall(rec.ended_at));
+    return sheetHeadHtml('删除记录', '删除这一条？') +
+      '<p class="sheet-summary"><b>' + hm(s) + ' → ' + hm(e) + '</b> · 持续 ' + fmtDur(rec.duration_sec) + '</p>' +
+      '<p class="del-copy">删除后这条宫缩不再参与「上次宫缩」和近 1 小时统计，<b>无法恢复</b>。</p>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn ghost" data-act="close-sheet">取消</button>' +
+        '<button type="button" class="btn danger" data-act="confirm-del">删除</button>' +
+      '</div>';
+  }
+  function renderSheet() {
+    var sh = S.sheet;
+    if (!sh) return;
+    var html = '';
+    if (sh.mode === 'edit') html = sheetEditHtml(getRec(sh.recId));
+    else if (sh.mode === 'quick') html = sheetQuickHtml(sh);
+    else if (sh.mode === 'wheel') html = sheetWheelHtml(sh);
+    else if (sh.mode === 'confirm-del') html = sheetConfirmHtml(getRec(sh.recId), false);
+    else if (sh.mode === 'confirm-cancel') html = sheetConfirmHtml(null, true);
+    sheetEl.innerHTML = html;
+    if (sh.mode === 'wheel') afterWheelMounted(sh);
+  }
+
+  /* ================= 动作 ================= */
+  var handlers = {
+    'start': function () {
+      if (S.busy || S.ongoing) return;
+      S.busy = true;
+      api('POST', '/api/contraction/start', {}).then(function (res) {
+        S.busy = false;
+        if (res.data.ok) applySummary(res.data.summary);
+        else showToast(res.data.error || '开始失败');
+      });
+    },
+    'end': function () {
+      if (S.busy || !S.ongoing) return;
+      S.busy = true;
+      api('POST', '/api/contraction/end', {}).then(function (res) {
+        S.busy = false;
+        if (!res.data.ok) { showToast(res.data.error || '结束失败'); return; }
+        applySummary(res.data.summary);
+        var rid = res.data.record_id;
+        showToast(res.data.message, '撤销', function () {
+          return api('PATCH', '/api/contraction/' + rid, { ended_at: null }).then(function (r2) {
+            if (r2.data.ok) { applySummary(r2.data.summary); showToast('已撤销，回到计时中'); }
+            else showToast(r2.data.error || '撤销失败');
+          });
+        });
+      });
+    },
+    'cancel-ongoing': function () { if (S.ongoing) openSheet({ mode: 'confirm-cancel' }); },
+    'edit': function (btn) { openSheet({ mode: 'edit', recId: +btn.getAttribute('data-id') }); },
+    'del': function (btn) { openSheet({ mode: 'confirm-del', recId: +btn.getAttribute('data-id') }); },
+    'close-sheet': function () { closeSheet(); },
+    'load-more': function () {
+      if (S.busy || !S.days.length) return;
+      S.busy = true;
+      loadMoreEl.disabled = true;
+      api('GET', '/api/contraction/history?before=' + encodeURIComponent(S.days[S.days.length - 1].date)).then(function (res) {
+        S.busy = false; loadMoreEl.disabled = false;
+        if (res.data.ok) {
+          S.days = S.days.concat(res.data.days || []);
+          S.has_more = !!res.data.has_more;
+          renderHistory();
+        } else showToast(res.data.error || '加载失败');
+      });
+    },
+    'pick-field': function (btn) {
+      var field = btn.getAttribute('data-field');
+      openSheet({ mode: 'quick', recId: S.sheet && S.sheet.recId, field: field });
+    },
+    'quick': function (btn) {
+      var sh = S.sheet;
+      var target = quickTarget(QUICK[+btn.getAttribute('data-q')]);
+      var err = validateField(sh, target);
+      if (err) { document.getElementById('sheetErr').textContent = err; return; }
+      applyField(sh.recId, sh.field, target, 'sheetErr');
+    },
+    'wheel': function () { var sh = S.sheet; sh.mode = 'wheel'; sh.w = null; renderSheet(); },
+    'wheel-back': function () {
+      var sh = S.sheet; sh.mode = 'quick'; sh.w = null; renderSheet();
+      setTimeout(function () { var b = sheetEl.querySelector('.quick-row'); if (b) b.focus(); }, 30);
+    },
+    'w-day': function () {},
+    'w-save': function () {
+      var sh = S.sheet, w = sh.w;
+      var cand = Date.UTC(w.y, w.m - 1, w.d, w.H, w.M, 0);
+      var err = validateField(sh, cand);
+      if (err) { document.getElementById('wheelErr').textContent = err; return; }
+      applyField(sh.recId, sh.field, cand, 'wheelErr');
+    },
+    'confirm-cancel-ongoing': function () {
+      if (S.busy || !S.ongoing) return;
+      S.busy = true;
+      var rid = S.ongoing.id;
+      api('DELETE', '/api/contraction/' + rid).then(function (res) {
+        S.busy = false;
+        closeSheet();
+        if (res.data.ok) { applySummary(res.data.summary); showToast('已取消这次宫缩'); }
+        else showToast(res.data.error || '取消失败');
+      });
+    },
+    'confirm-del': function () {
+      if (S.busy) return;
+      S.busy = true;
+      var id = S.sheet.recId;
+      api('DELETE', '/api/contraction/' + id).then(function (res) {
+        S.busy = false;
+        closeSheet();
+        if (res.data.ok) { applySummary(res.data.summary); showToast('已删除这条宫缩'); }
+        else showToast(res.data.error || '删除失败');
+      });
+    }
+  };
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!btn) return;
+    var fn = handlers[btn.getAttribute('data-act')];
+    if (fn) fn(btn, ev);
+  });
+  maskEl.addEventListener('click', function (ev) { if (ev.target === maskEl) closeSheet(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !maskEl.hidden) closeSheet(); });
+
+  renderAll();
+})();
+</script>
+
+{% set active_tab = 'contraction' %}
+{% include "_tabbar.html" %}
+
+{% endif %}
+
+</body>
+</html>

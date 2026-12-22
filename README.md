@@ -1,6 +1,6 @@
 # 胎动记录 · Fetal Movement Tracker
 
-给准爸妈用的轻量胎动记录系统：iPhone 快捷指令或网页按钮一键记录，MySQL 存原始时间点，网页按**段涛医生的胎动计数口径**自动归并、分时段判断达标情况。
+给准爸妈用的轻量孕期记录系统：iPhone 快捷指令或网页按钮一键记录胎动、排便与宫缩，MySQL 存原始时间点，网页按**段涛医生的胎动计数口径**自动归并、分时段判断达标情况；宫缩页实时计时并按 5-1-1 规则提示。
 
 没有 App，没有小程序，不依赖任何云服务。服务端是一个 Flask 小应用 + 一个 MySQL 表，用 Docker 一条命令跑起来。
 
@@ -39,6 +39,8 @@
 - **粉色主题 + 手动外观切换**：暖纸底 + 玫瑰墨色 + 系统衬线大数字，手机优先单列布局；「设置 → 外观」可切换跟随系统 / 浅色 / 深色（存本机，立即生效）
 - **底部抽屉式弹层**：手机端的记胎动 / 设置 / 月历统一为底部抽屉，桌面端居中显示；支持 Esc 关闭、焦点归还与触控目标 ≥44px
 - **排便记录子页面 `/bowel`**：孕妈排便记录（与胎动共用同一令牌与设计语言）。首页显示「上次排便」相对时间 + 绝对时间、今天次数、近 7 天次数；超 48 小时未排便时卡片变琥珀警示态；点「少 / 中 / 多」三档按钮即按当前时间记一条（Toast 带 5 秒撤销）；最近 10 条可改时间 / 删除。只存「时间 + 量」，不记性状与记录人
+- **宫缩记录子页面 `/contraction`**：宫缩来时点「宫缩开始」实时计时，结束时点「宫缩结束」存一条起止时间；首页看近 1 小时次数 / 平均间隔 / 平均持续，符合 **5-1-1**（近 60 分钟 ≥10 次、平均间隔 ≤5 分、平均持续 ≥60 秒）自动琥珀提示；历史按天分组、每次加载 3 天、可改开始/结束时间与删除；iPhone 快捷指令一个切换式 URL 即可开始/结束。只存「开始时间 + 结束时间」，不记强度与备注
+- **底部三栏主导航**：胎动 / 宫缩 / 排便三页统一底部固定 tabbar（图标在上、文字在下，当前页玫瑰胶囊选中态），顶栏不再放跨页文字链；登录卡不显示底栏，胎动悬浮球与 Toast 浮在底栏之上
 
 ---
 
@@ -87,7 +89,7 @@
 
 ## 页面展示
 
-各页面共用一套登录方式：首次访问时输入令牌（或直接打开带 `?key=令牌` 的链接），之后靠 cookie 记住一年。
+各页面共用一套登录方式：首次访问时输入令牌（或直接打开带 `?key=令牌` 的链接），之后靠 cookie 记住一年。胎动 / 宫缩 / 排便三页共用底部固定三栏导航（顺序：胎动 · 宫缩 · 排便；原始数据页归属胎动，登录卡不显示底栏）。
 
 ### 汇总页 `/`（也可访问 `/records`）
 
@@ -112,12 +114,19 @@
 
 ### 排便记录页 `/bowel`
 
-- 胎动页顶栏的「排便」文字链进入；排便页顶栏「胎动记录」返回，孕周 chip 跟随预产期设置（只读）
+- 由底部导航「排便」进入；顶栏只留品牌 + 孕周 chip（跟随预产期设置，只读）
 - **上次排便卡**：相对时间（「3 小时 12 分钟前」）+ 绝对时间 + 量；状态 pill「节奏正常 / 已超过 48 小时 / 暂无记录」；超过 48 小时整卡变琥珀警示态并附提示条；底部两格指标「今天 N 次 / 近 7 天 M 次」
 - **记一次**：少 / 中 / 多三个并排按钮（三柱刻度表示量级），点一下立即按当前时间记录；Toast 带 5 秒「撤销」
 - **近 7 天次数**：7 根柱条，今天用品牌粉渐变，0 次也显示
 - **最近记录**：最近 10 条；铅笔按钮改时间（快捷补录：此刻 / 10·30 分钟前 / 1·2 小时前 / 昨天此刻，点一下即生效并可 5 秒撤销；「其他时间…」进入今天·昨天·前天 + 小时/分钟双列滚轮）、垃圾桶按钮经确认抽屉删除
 - 未登录访问显示 401 登录卡（与 `/records` 同一令牌，`POST /bowel/login`）
+
+### 宫缩记录页 `/contraction`
+
+- 由底部导航「宫缩」进入；顶栏只留品牌 + 孕周 chip；未登录显示 401 登录卡（`POST /contraction/login`）
+- **宫缩计时卡**：待开始显示「宫缩开始」主按钮 + 上次宫缩摘要；进行中显示呼吸光晕 + 衬线大号 `mm:ss` 实时计时（以服务端时间推算，不依赖手机时钟）+「宫缩结束」+「取消这次」；结束 Toast 5 秒「撤销」恢复进行中
+- **近 1 小时**：三格指标（次数 / 平均间隔 / 平均持续），只统计已完成且开始时间落在最近 60 分钟内的宫缩；符合 5-1-1 时显示琥珀警示条，否则常驻浅色规则说明与免责声明
+- **记录（按天分组）**：按有记录的自然日倒序，默认最近 3 天，底部「加载更早的记录」每次再加载 3 天；每行显示开始→结束、持续、间隔（首次 / 间隔较久 / 具体时长），铅笔改开始/结束时间（复用排便页「快捷补录 + 双列滚轮」，即时保存 + 5 秒撤销）、垃圾桶经确认抽屉删除
 
 > 页面不显示 IP，但接口写入时会照常把来源 IP 存进数据库。
 
@@ -234,6 +243,17 @@ gunicorn --workers 2 --threads 4 --bind "[::]:8899" app:app
 | `POST` | `/api/bowel` | 新增排便记录：`amount` 必填 `small/medium/large`；`recorded_at` 可选（`YYYY-MM-DDTHH:MM` 或 `YYYY-MM-DD HH:MM[:SS]`），缺省为当前时间，晚于现在返回 400。返回 `id`、`record`、`message` 与最新 `summary` |
 | `PATCH` | `/api/bowel/<id>` | 修改某条记录的时间：`recorded_at` 必填且不得晚于现在；不存在返回 404。返回最新 `summary` |
 | `DELETE` | `/api/bowel/<id>` | 删除某条记录；不存在返回 404。返回最新 `summary` |
+| `GET` | `/contraction` | 宫缩记录页（同一令牌，`fk` cookie / `?key=`；未登录返回 401 登录卡） |
+| `POST` | `/contraction/login` | 宫缩页登录表单（字段 `key`），成功后写 `fk` cookie 并跳转 `/contraction` |
+| `GET` | `/api/contraction/summary` | 宫缩首页数据：`now`、`ongoing`、`last_completed`、`recent_1h{count,avg_interval_sec,avg_duration_sec,meets_511}`、`days`（最近 3 个有记录的天）、`has_more` |
+| `GET` | `/api/contraction/history?before=YYYY-MM-DD` | 分页加载更早：返回 `before` 之前最近 3 个有记录的天及记录、`has_more` |
+| `GET` / `POST` | `/api/contraction/start` | 开始一次宫缩（服务端当前时间）；已有进行中 → 409 `ok:false,error`（不覆盖），返回 `message` 与最新 `summary` |
+| `GET` / `POST` | `/api/contraction/end` | 结束当前进行中宫缩；无进行中 → 409；返回 `record_id`、`message` 与最新 `summary` |
+| `GET` / `POST` | `/api/contraction/toggle` | **快捷指令推荐**：有进行中→结束，否则→开始；永远 200，返回 `action`（`start`/`end`）、`record_id`、`message`（可直接用于通知）与最新 `summary` |
+| `PATCH` | `/api/contraction/<id>` | 改 `started_at` / `ended_at`（分钟或秒粒度均可）；`ended_at: null` = 撤销结束恢复进行中（需无其他进行中）。校验：开始 ≤ 现在、结束 > 开始、结束 ≤ 现在；返回最新 `summary` |
+| `DELETE` | `/api/contraction/<id>` | 删除某条（含进行中）；返回最新 `summary` |
+
+记录对象：`{id, started_at, ended_at, duration_sec, interval_sec}`（时间为 `YYYY-MM-DD HH:MM:SS` 字符串，`ended_at` / 持续为 `null` 表示进行中；间隔 = 本次开始 − 上一条已完成宫缩的开始，全库首条为 `null`）。
 
 ### 记录示例
 
@@ -289,6 +309,19 @@ curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
 
 之后每次点一下就会记下当前时间，并弹出「已记录，本时段第 2 次（还差 1 次达标）」之类的提示，快捷指令本身不需要随口径调整。
 
+### 宫缩快捷指令（一个按钮开始 / 结束）
+
+同样用「获取 URL 的内容」+「获取字典值 `message`」+「显示通知」三步，URL 填：
+
+```
+https://你的域名/api/contraction/toggle?key=你的令牌
+```
+
+- 无进行中 → 开始，通知「宫缩开始 21:40:12」
+- 有进行中 → 结束，通知「宫缩结束：持续 52 秒 · 间隔 6 分 12 秒」
+- 想拆成两个按钮时分别用 `/api/contraction/start` 与 `/api/contraction/end`（重复开始 / 无进行中结束返回 409 + 可读 `error`）
+- 重复点开始不会覆盖已有计时；网页端与快捷指令共用同一个进行中状态
+
 ### 小米 / Android：直接用汇总页的「记胎动」按钮
 
 不需要安装任何应用。手机浏览器打开 `http://你的域名或IP:8899/`（或 `/records`）（首次输入令牌，或打开带 `?key=令牌` 的链接种 cookie），之后：
@@ -310,9 +343,9 @@ curl -X POST "http://HOST:8899/api/movement?key=$API_KEY" \
 
 ## 数据库表
 
-`sql/init.sql` 包含完整建库建表语句，共三张表：`movement_log`（胎动原始记录）、`app_setting`（应用设置，键值对，存 `due_date` 预产期和 `slot_starts` 时段起始整点 JSON）和 `bowel_records`（孕妈排便记录，只存 `recorded_at` 时间与 `amount` 量 `small/medium/large`）。
+`sql/init.sql` 包含完整建库建表语句，共四张表：`movement_log`（胎动原始记录）、`app_setting`（应用设置，键值对，存 `due_date` 预产期和 `slot_starts` 时段起始整点 JSON）、`bowel_records`（孕妈排便记录，只存 `recorded_at` 时间与 `amount` 量 `small/medium/large`）和 `contraction_records`（宫缩记录，只存 `started_at` 与 `ended_at`，`ended_at` 为 `NULL` 表示进行中）。
 
-> 已有库升级：重新执行 `sql/init.sql` 即可（`CREATE TABLE IF NOT EXISTS` 不会动已有数据），或只执行其中 `bowel_records` 一段。
+> 已有库升级：重新执行 `sql/init.sql` 即可（`CREATE TABLE IF NOT EXISTS` 不会动已有数据），或只执行其中新增的一段。
 
 ```sql
 CREATE TABLE `movement_log` (
@@ -340,17 +373,32 @@ CREATE TABLE `app_setting` (
 
 孕周换算：`孕 0 周 0 天 = 预产期 − 280 天`，`孕 40 周 0 天 = 预产期当天`，预产期后继续按 `孕 40+N` 算；设置预产期后月历可选 / 可翻范围是 `预产期 − 280 天` 到 `min(今天, 预产期 + 7 天 即孕 41 周 0 天)`。
 
+```sql
+CREATE TABLE `contraction_records` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `started_at` datetime NOT NULL COMMENT '宫缩开始时间（本地时间 +08:00）',
+  `ended_at` datetime DEFAULT NULL COMMENT '宫缩结束时间；NULL 表示正在进行、尚未点结束',
+  PRIMARY KEY (`id`),
+  KEY `idx_contraction_started_at` (`started_at`),
+  KEY `idx_contraction_open` (`ended_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宫缩记录表（只存开始/结束时间）';
+```
+
+5-1-1 判定常量写在 `app.py` 顶部：`CONTRACTION_INTERVAL_SEC=300`、`CONTRACTION_DURATION_SEC=60`、`CONTRACTION_COUNT=10`，需要微调只改一处。
+
 ---
 
 ## 目录结构
 
 ```
 fetal-api/
-├── app.py                  # Flask 应用：API、段涛口径统计、页面路由（含 /bowel 与 /api/bowel*）
+├── app.py                  # Flask 应用：API、段涛口径统计、页面路由（含 /bowel、/contraction 与对应 API）
 ├── templates/
 │   ├── index.html         # 汇总页 + 登录页模板（含页面专属样式与记胎动脚本）
 │   ├── raw.html            # 原始数据页模板
 │   ├── bowel.html          # 排便记录页模板（含页面专属样式与记录/改时间/删除/撤销脚本）
+│   ├── contraction.html    # 宫缩记录页模板（计时、近 1 小时、5-1-1、按天分组历史、改时间/删除）
+│   ├── _tabbar.html        # 三页共用：底部三栏主导航（按 active_tab 高亮）
 │   ├── _tokens.css         # 各页共用：设计令牌（浅/深色）与基础组件样式
 │   ├── _widgets.css        # 两页共用：设置抽屉 / 月历抽屉样式
 │   └── _widgets.html       # 两页共用：设置抽屉（预产期 + 时段 + 外观）+ 月历抽屉 + 主题/弹层/Toast 脚本

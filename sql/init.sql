@@ -31,3 +31,12 @@ CREATE TABLE IF NOT EXISTS `bowel_records` (
   PRIMARY KEY (`id`),
   KEY `idx_bowel_recorded_at` (`recorded_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='孕妈排便记录表（只存时间 + 量）';
+
+CREATE TABLE IF NOT EXISTS `contraction_records` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `started_at` datetime NOT NULL COMMENT '宫缩开始时间（本地时间 +08:00）',
+  `ended_at` datetime DEFAULT NULL COMMENT '宫缩结束时间；NULL 表示正在进行、尚未点结束',
+  PRIMARY KEY (`id`),
+  KEY `idx_contraction_started_at` (`started_at`),
+  KEY `idx_contraction_open` (`ended_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宫缩记录表（只存开始/结束时间）';

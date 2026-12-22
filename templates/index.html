@@ -333,7 +333,7 @@ details[open] > summary .g-caret { transform: rotate(180deg); }
 .fab {
   position: fixed;
   right: max(18px, calc((100vw - 720px) / 2 + 18px));
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(82px + env(safe-area-inset-bottom));
   z-index: 40;
   display: inline-flex;
   align-items: center;
@@ -557,7 +557,6 @@ details[open] > summary .g-caret { transform: rotate(180deg); }
       <span class="brand-name">胎动记录</span>
     </a>
     <div class="top-actions">
-      <a class="text-link" href="/bowel">排便</a>
       <a class="text-link" href="/records/raw?date={{ sel_date_iso }}">原始数据</a>
       <button type="button" class="icon-btn" id="dueSet" aria-label="设置" title="设置">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
@@ -910,6 +909,9 @@ details[open] > summary .g-caret { transform: rotate(180deg); }
   }
 })();
 </script>
+
+{% set active_tab = 'fetal' %}
+{% include "_tabbar.html" %}
 
 {% endif %}
 

@@ -89,6 +89,28 @@
 .rule-alert p { margin: 0; font-size: 12px; line-height: 1.7; }
 .rule-alert .ra-note { opacity: .85; font-size: 11px; margin-top: 3px; }
 
+/* ②·⁵ 段涛医生提示（默认收起，点开后显示正文） */
+.panel.doctor-tip { padding: 0; overflow: hidden; background: linear-gradient(180deg, var(--rose-tint) 0%, var(--surface) 100%); }
+.dt-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 11px 16px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.dt-summary::-webkit-details-marker { display: none; }
+.dt-head { display: block; min-width: 0; }
+.dt-head .eyebrow { display: block; margin: 0 0 2px; }
+.dt-head .panel-title { display: block; font-size: 15px; }
+.dt-toggle { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 7px 11px; border-radius: 999px; background: var(--rose-soft); color: var(--rose-deep); font-size: 12px; font-weight: 700; line-height: 1; }
+.dt-toggle svg { width: 14px; height: 14px; transition: transform .2s var(--ease-out); }
+.dt-toggle .t-close { display: none; }
+.doctor-tip[open] .dt-toggle .t-open { display: none; }
+.doctor-tip[open] .dt-toggle .t-close { display: inline; }
+.doctor-tip[open] .dt-toggle svg { transform: rotate(180deg); }
+.dt-body { padding: 12px 16px 16px; border-top: 1px dashed var(--line); }
+.dt-lead { margin: 0; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.dt-lead b { color: var(--ink); font-weight: 700; }
+.dt-block { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.dt-label { margin: 0 0 9px; font-size: 12.5px; font-weight: 700; color: var(--rose-deep); }
+.dt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dt-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.dt-num { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--rose-soft); color: var(--rose-deep); font-size: 11.5px; font-weight: 800; }
+
 /* ③ 记录（按天分组） */
 .day-group { margin-top: 14px; }
 .day-group:first-child { margin-top: 0; }
@@ -250,6 +272,31 @@
     <div class="stat-grid" id="statGrid"></div>
     <div class="rule-box" id="ruleBox"></div>
   </section>
+
+  <!-- ②·⁵ 段涛医生宫缩提示（默认收起，点开后显示正文） -->
+  <details class="panel doctor-tip">
+    <summary class="dt-summary">
+      <span class="dt-head">
+        <span class="eyebrow">段涛医生</span>
+        <span class="panel-title">真假宫缩怎么分</span>
+      </span>
+      <span class="dt-toggle">
+        <span class="t-open">展开</span><span class="t-close">收起</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </span>
+    </summary>
+    <div class="dt-body">
+      <p class="dt-lead">孕期感受到的<b>大多是假宫缩</b>：有的人 10 次、20 次都会有，只要不是真的宫缩，频繁一点也没太大问题。</p>
+      <div class="dt-block">
+        <p class="dt-label">真宫缩，看 3 个「越来越」</p>
+        <ol class="dt-list">
+          <li><span class="dt-num" aria-hidden="true">1</span><span>持续时间越来越长</span></li>
+          <li><span class="dt-num" aria-hidden="true">2</span><span>间隔时间越来越短</span></li>
+          <li><span class="dt-num" aria-hidden="true">3</span><span>疼痛强度越来越强</span></li>
+        </ol>
+      </div>
+    </div>
+  </details>
 
   <!-- ③ 记录（按天分组） -->
   <section class="panel" aria-labelledby="histTitle">

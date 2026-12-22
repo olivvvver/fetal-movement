@@ -325,9 +325,9 @@
         <span class="amount-bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
         <span class="amount-label">少</span>
       </button>
-      <button type="button" class="amount-btn" data-amount="medium" aria-label="记录一次，量中">
+      <button type="button" class="amount-btn" data-amount="medium" aria-label="记录一次，量正常">
         <span class="amount-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
-        <span class="amount-label">中</span>
+        <span class="amount-label">正常</span>
       </button>
       <button type="button" class="amount-btn" data-amount="large" aria-label="记录一次，量多">
         <span class="amount-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
@@ -398,7 +398,7 @@ window.__BOWEL_INIT__ = {{ (summary or {}) | tojson }};
   'use strict';
 
   var INIT = window.__BOWEL_INIT__ || {};
-  var AMOUNT_LABEL = { small: '少', medium: '中', large: '多' };
+  var AMOUNT_LABEL = { small: '少', medium: '正常', large: '多' };
   var AMOUNT_LVL = { small: 1, medium: 2, large: 3 };
   var WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var MAX_LIST = 10;
@@ -560,7 +560,7 @@ window.__BOWEL_INIT__ = {{ (summary or {}) | tojson }};
   function renderList() {
     var list = state.recent.slice(0, MAX_LIST);
     if (!list.length) {
-      listEl.innerHTML = '<li class="list-empty">还没有记录。点上面的「少 / 中 / 多」记下第一次。</li>';
+      listEl.innerHTML = '<li class="list-empty">还没有记录。点上面的「少 / 正常 / 多」记下第一次。</li>';
       return;
     }
     var html = '';

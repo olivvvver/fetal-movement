@@ -844,7 +844,7 @@ def api_calendar():
 
 BOWEL_WARN_HOURS = 48                    # 超过该小时数未排便 => 首页警示态
 BOWEL_AMOUNTS = ("small", "medium", "large")
-BOWEL_AMOUNT_LABELS = {"small": "少", "medium": "中", "large": "多"}
+BOWEL_AMOUNT_LABELS = {"small": "少", "medium": "正常", "large": "多"}
 BOWEL_RECENT_LIMIT = 10                  # 最近记录列表条数
 
 

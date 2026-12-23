@@ -13,7 +13,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py /app/app.py
-COPY fetal_api/ /app/fetal_api/
+COPY api/ /app/api/
 COPY templates /app/templates
 
 EXPOSE 8899
